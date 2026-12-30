@@ -415,9 +415,9 @@ function openMenuWindow() {
 
   ensureChromiumRuntimeAssets();
   const menuW = 224;
-  const menuH = 560 + (__SHINCHAN_FRIENDS__ && !app.isPackaged ? 40 : 0) + (RELEASE_FEATURES.growth ? 44 : 0) + (RELEASE_FEATURES.chat ? 44 : 0);
   const b = win.getBounds();
-  const { workArea } = screen.getPrimaryDisplay();
+  const { workArea } = screen.getDisplayMatching(b);
+  const menuH = Math.min(workArea.height, 560 + (__SHINCHAN_FRIENDS__ && !app.isPackaged ? 40 : 0) + (RELEASE_FEATURES.growth ? 44 : 0) + (RELEASE_FEATURES.chat ? 44 : 0));
   // 手机连接入口暂从 UI 隐藏（功能代码保留，恢复时把菜单项加回即可）
   const mobileUrl: string | null = null;
 
@@ -430,6 +430,7 @@ function openMenuWindow() {
   }
   // 水平夹取到工作区内
   mx = Math.max(workArea.x, Math.min(mx, workArea.x + workArea.width - menuW));
+  my = Math.max(workArea.y, Math.min(my, workArea.y + workArea.height - menuH));
 
   const html = controlMenuHtml(breakReminder.enabled, breakReminder.intervalMinutes, windowActivityState.enabled, folderCleanupState.enabled, __SHINCHAN_FRIENDS__ && !app.isPackaged);
 
@@ -1097,9 +1098,9 @@ function handleMenuCommand(cmd: string) {
   switch (cmd) {
     case 'friends': social?.open(); break;
     case 'knowledge': openKnowledgeRepository(); break;
-    case 'screen-help': void openScreenHelp().catch(() => dialog.showErrorBox('截图问答', '暂时无法打开截图问答。')); break;
-    case 'toggle-window-activity': configureWindowActivity(!windowActivityState.enabled); menuWin?.close(); break;
-    case 'toggle-folder-cleanup': configureFolderCleanup(!folderCleanupState.enabled); menuWin?.close(); break;
+    case 'screen-help': menuWin?.close(); void openScreenHelp().catch(() => dialog.showErrorBox('截图问答', '暂时无法打开截图问答。')); break;
+    case 'toggle-window-activity': configureWindowActivity(!windowActivityState.enabled); break;
+    case 'toggle-folder-cleanup': configureFolderCleanup(!folderCleanupState.enabled); break;
     case 'growth':
       win?.webContents.send('tray-command', 'open-growth');
       break;

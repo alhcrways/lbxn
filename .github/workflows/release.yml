@@ -40,12 +40,20 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
-          if ($env:GITHUB_REF_NAME -ne "v$version") { throw "Tag and package version do not match." }
+          $tag = $env:GITHUB_REF_NAME
+          if ($tag -ne "v$version") { throw "Tag and package version do not match." }
           $installer = Get-Item -LiteralPath "release/Shinchan-Pet-$version-Setup.exe"
           $portable = Get-Item -LiteralPath "release/Shinchan-Pet-$version-Portable.exe"
-          gh release create $env:GITHUB_REF_NAME `
-            $installer.FullName $portable.FullName `
-            --target $env:GITHUB_SHA `
-            --latest `
-            --title "蜡笔小新桌宠 $env:GITHUB_REF_NAME" `
-            --notes-file "docs/releases/$env:GITHUB_REF_NAME.md"
+          $filter = '.[] | select(.tag_name == "' + $tag + '") | {id, draft}'
+          $existing = gh api --paginate "repos/$env:GITHUB_REPOSITORY/releases?per_page=100" --jq $filter
+          if ($LASTEXITCODE -ne 0) { throw "Could not check existing releases." }
+          if ($existing) {
+            $release = $existing | ConvertFrom-Json
+            if (-not $release.draft) { throw "Release already published." }
+            gh release upload $tag $installer.FullName $portable.FullName
+            if ($LASTEXITCODE -ne 0) { throw "Asset upload failed." }
+            gh release edit $tag --draft=false --latest --title "蜡笔小新桌宠 $tag" --notes-file "docs/releases/$tag.md"
+          } else {
+            gh release create $tag $installer.FullName $portable.FullName --target $env:GITHUB_SHA --latest --title "蜡笔小新桌宠 $tag" --notes-file "docs/releases/$tag.md"
+          }
+          if ($LASTEXITCODE -ne 0) { throw "Release publishing failed." }

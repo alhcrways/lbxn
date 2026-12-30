@@ -58,16 +58,29 @@
       "output": "release"
     },
     "files": [
-      "dist/**",
-      "dist-electron/**",
-      "assets/**",
-      "!assets/walking/**",
-      "!assets/note-mascots.png",
-      "!assets/social-*",
-      "!dist-electron/social-preload.cjs"
+      "dist/index.html",
+      "dist/assets/**",
+      "dist/character/**",
+      "dist/mobile/index.html",
+      "dist-electron/main.cjs",
+      "dist-electron/preload.cjs",
+      "dist-electron/screen-help-preload.cjs",
+      "dist-electron/screen-region-preload.cjs",
+      "assets/icon.png",
+      "assets/icon.ico",
+      "assets/note-window.html",
+      "assets/knowledge-window.html",
+      "assets/runtime-backup/resources.pak.bin",
+      "assets/runtime-backup/chrome_100_percent.pak.bin",
+      "assets/runtime-backup/chrome_200_percent.pak.bin",
+      "assets/note-decor/chocobi-pattern.png",
+      "assets/note-decor/chocobi.png",
+      "assets/note-decor/hero-collage.png",
+      "assets/note-decor/robot.png",
+      "assets/note-decor/shiro.png"
     ],
     "win": {
-      "icon": "assets/icon.png",
+      "icon": "assets/icon.ico",
       "target": [
         "nsis",
         "portable"
@@ -76,7 +89,9 @@
     "nsis": {
       "artifactName": "Shinchan-Pet-${version}-Setup.${ext}",
       "oneClick": false,
-      "allowToChangeInstallationDirectory": true
+      "allowToChangeInstallationDirectory": true,
+      "installerIcon": "assets/icon.ico",
+      "uninstallerIcon": "assets/icon.ico"
     },
     "portable": {
       "unpackDirName": true,
