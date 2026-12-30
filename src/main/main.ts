@@ -26,10 +26,13 @@ import { createCompanionBar, syncCompanionBar } from './companionBar';
 import { windowActivityState, folderCleanupState, configureWindowActivity, configureFolderCleanup, startCompanionMonitoring } from './companionMonitoring';
 import type { StoreKey, TrayCommand, WinBounds, LlmConfig, ChatMessage, StickyNote, NoteColor, CostumeAssets, ServerAuth, OutfitData, PetState } from '../shared/types';
 
+declare const __SHINCHAN_FRIENDS__: boolean;
+
 guardConsolePipes();
 
 let win: BrowserWindow | null = null;
 let tray: Tray | null = null;
+let social: ReturnType<typeof import('./socialWindow').setupSocial> | null = null;
 let passthrough = false;
 let transparentPassthrough = false;
 let appliedIgnoreMouse: boolean | null = null;
@@ -412,7 +415,7 @@ function openMenuWindow() {
 
   ensureChromiumRuntimeAssets();
   const menuW = 224;
-  const menuH = 560 + (RELEASE_FEATURES.growth ? 44 : 0) + (RELEASE_FEATURES.chat ? 44 : 0);
+  const menuH = 560 + (__SHINCHAN_FRIENDS__ && !app.isPackaged ? 40 : 0) + (RELEASE_FEATURES.growth ? 44 : 0) + (RELEASE_FEATURES.chat ? 44 : 0);
   const b = win.getBounds();
   const { workArea } = screen.getPrimaryDisplay();
   // 手机连接入口暂从 UI 隐藏（功能代码保留，恢复时把菜单项加回即可）
@@ -428,7 +431,7 @@ function openMenuWindow() {
   // 水平夹取到工作区内
   mx = Math.max(workArea.x, Math.min(mx, workArea.x + workArea.width - menuW));
 
-  const html = controlMenuHtml(breakReminder.enabled, breakReminder.intervalMinutes, windowActivityState.enabled, folderCleanupState.enabled);
+  const html = controlMenuHtml(breakReminder.enabled, breakReminder.intervalMinutes, windowActivityState.enabled, folderCleanupState.enabled, __SHINCHAN_FRIENDS__ && !app.isPackaged);
 
   menuWin = new BrowserWindow({
     x: mx,
@@ -1092,6 +1095,7 @@ function handleMenuCommand(cmd: string) {
   if (cmd === 'size-reset') { changePetScale(1); return; }
   if (cmd === 'size-larger') { changePetScale(petScale + 0.1); return; }
   switch (cmd) {
+    case 'friends': social?.open(); break;
     case 'knowledge': openKnowledgeRepository(); break;
     case 'screen-help': void openScreenHelp().catch(() => dialog.showErrorBox('截图问答', '暂时无法打开截图问答。')); break;
     case 'toggle-window-activity': configureWindowActivity(!windowActivityState.enabled); menuWin?.close(); break;
@@ -1128,6 +1132,7 @@ function createTray() {
 
   const rebuild = () => {
     const menu = Menu.buildFromTemplate([
+      ...(__SHINCHAN_FRIENDS__ && !app.isPackaged ? [{ label: '好友消息 / 加好友', click: () => social?.open() }] : []),
       { label: '桌宠大小', submenu: [
         { label: '缩小', click: () => changePetScale(petScale - 0.1) },
         { label: '恢复默认大小', click: () => changePetScale(1) },
@@ -1417,6 +1422,13 @@ if (!app.requestSingleInstanceLock()) {
     createWindow();
     createTray();
     registerIpc();
+    if (__SHINCHAN_FRIENDS__ && !app.isPackaged) {
+      const { setupSocial } = require('./socialWindow') as typeof import('./socialWindow');
+      social = setupSocial(() => win, count => {
+      win?.webContents.send('friends-unread', count);
+      tray?.setToolTip(count ? `蜡笔小新桌宠 · ${count} 条好友消息/申请未查看` : '蜡笔小新桌宠');
+    });
+    }
     registerKnowledgeIpc();
     registerScreenHelpIpc();
     startCompanionMonitoring();

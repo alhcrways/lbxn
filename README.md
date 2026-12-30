@@ -138,7 +138,7 @@
 
 以下内容面向希望修改或参与开发的用户。普通用户无需执行这些命令。
 
-源码开发需要 Node.js 18 或更高版本。
+源码开发需要 Node.js 18 或更高版本。开发模式保留好友消息入口；安装版和便携版会关闭好友消息。
 
 ```bash
 git clone https://github.com/alhcrways/lbxn.git
@@ -156,8 +156,8 @@ Windows 下也可以在执行 `npm install` 后双击：
 
 ```bash
 npm run typecheck   # TypeScript 类型检查
-npm run build       # 构建渲染进程和 Electron 主进程
-npm start           # 构建并启动生产模式
+npm run build       # 构建安装版使用的渲染进程和 Electron 主进程
+npm start           # 构建并启动开发用桌宠
 ```
 
 只生成一个免安装、可直接运行的便携版 `.exe`：

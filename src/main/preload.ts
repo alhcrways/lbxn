@@ -3,6 +3,8 @@ import { contextBridge, ipcRenderer } from 'electron';
 import type { WindowActivityState } from '../shared/windowActivity';
 import type { StoreKey, TrayCommand, WinBounds, LogEntry, ChatMessage, CostumeAssets, WalkingState } from '../shared/types';
 
+declare const __SHINCHAN_FRIENDS__: boolean;
+
 const api = {
   // ---- 数据 ----
   getData: (key: StoreKey) => ipcRenderer.invoke('pet:getData', key) as Promise<unknown>,
@@ -61,6 +63,15 @@ const api = {
     ipcRenderer.on('window-activity-state', listener);
     return () => { ipcRenderer.off('window-activity-state', listener); };
   },
+  ...(__SHINCHAN_FRIENDS__ ? {
+  openFriends: () => ipcRenderer.invoke('pet:openFriends'),
+  friendsUnread: () => ipcRenderer.invoke('pet:friendsUnread') as Promise<number>,
+  onFriendsUnread: (cb: (count: number) => void) => {
+    const listener = (_event: unknown, count: number) => cb(count);
+    ipcRenderer.on('friends-unread', listener);
+    return () => { ipcRenderer.off('friends-unread', listener); };
+  },
+  } : {}),
   quit: () => ipcRenderer.invoke('pet:quit'),
   /** 扫描 character/{costume}/ 目录，返回该形象资源清单（姿态单图/动画 + 随机池 + 时段池） */
   listCostumeAssets: (costume: string) =>

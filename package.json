@@ -12,7 +12,7 @@
     "dev": "concurrently -k \"npm:dev:renderer\" \"npm:dev:main\"",
     "build:main": "node esbuild.config.mjs",
     "typecheck": "tsc --noEmit",
-    "build": "npm run build:main && vite build",
+    "build": "cross-env SHINCHAN_PACKAGED=1 npm run build:main && vite build",
     "start": "npm run build:main && vite build && node scripts/launch.mjs",
     "dist": "npm run build && electron-builder --win nsis portable",
     "dist:portable": "npm run build && electron-builder --win portable",
@@ -63,7 +63,8 @@
       "assets/**",
       "!assets/walking/**",
       "!assets/note-mascots.png",
-      "!assets/social-*"
+      "!assets/social-*",
+      "!dist-electron/social-preload.cjs"
     ],
     "win": {
       "icon": "assets/icon.png",

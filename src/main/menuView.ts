@@ -1,10 +1,11 @@
 import { HERO_PALETTE } from './heroPalette';
 import { RELEASE_FEATURES } from '../shared/releaseFeatures';
 
-export function controlMenuHtml(walkingEnabled = true, intervalMinutes = 60, activityEnabled = true, cleanupEnabled = false) {
+export function controlMenuHtml(walkingEnabled = true, intervalMinutes = 60, activityEnabled = true, cleanupEnabled = false, friendsEnabled = false) {
   const items = [
     ...(RELEASE_FEATURES.growth ? [['growth', '<svg viewBox="0 0 24 24"><path d="M8 8h8v10H8zM9 8c-2-3 2-5 3 0m3 0c2-3-2-5-3 0M6 11h12"/></svg>', '养成系统']] : []),
     ...(RELEASE_FEATURES.chat ? [['chat', '<svg viewBox="0 0 24 24"><path d="M4 5h16v12H9l-5 3z"/><path d="M8 9h8M8 13h5"/></svg>', '和小新聊天']] : []),
+    ...(friendsEnabled ? [['friends', '<svg viewBox="0 0 24 24"><path d="M3 6h18v14H3zM3 6l9 7 9-7"/></svg>', '好友消息']] : []),
     ['knowledge', '<svg viewBox="0 0 24 24"><path d="M4 5h15v15H6a2 2 0 0 1-2-2zM8 9h8M8 13h8"/></svg>', '知识仓库'],
     ['screen-help', '<svg viewBox="0 0 24 24"><path d="M3 8V4h4m10 0h4v4m0 8v4h-4M7 20H3v-4"/><circle cx="12" cy="12" r="4"/></svg>', '截图问答'],
     ['toggle-window-activity', '<svg viewBox="0 0 24 24"><path d="M4 5h16v12H4zM8 21h8m-4-4v4"/></svg>', '窗口陪伴：'+(activityEnabled?'开启':'关闭')],

@@ -29,8 +29,18 @@ writeFileSync('assets/knowledge-window.html', knowledgeModule.exports.knowledgeH
   id: '', title: '', content: '', color: 'yellow', pinned: false, createdAt: 0, updatedAt: 0,
 }), 'utf8');
 
+const friendsEnabled = process.env.SHINCHAN_PACKAGED !== '1';
+if (friendsEnabled) {
+  const socialView = await build({ entryPoints: ['src/main/socialView.ts'], bundle: true, platform: 'node', format: 'cjs', write: false });
+  const socialModule = { exports: {} };
+  new Function('module', 'exports', socialView.outputFiles[0].text)(socialModule, socialModule.exports);
+  writeFileSync('assets/social-window.html', socialModule.exports.socialWindowHtml(), 'utf8');
+  await build({ entryPoints: ['src/social-ui/main.ts'], bundle: true, platform: 'browser', target: 'chrome130', outfile: 'assets/social-ui.js' });
+}
+
 // 主进程 + preload 打包为 CommonJS（Electron 加载 dist-electron/*.cjs）
 const shared = {
+  define: { __SHINCHAN_FRIENDS__: JSON.stringify(friendsEnabled) },
   bundle: true,
   platform: 'node',
   target: 'node18',
@@ -54,3 +64,5 @@ await build({
 
 await build({ ...shared, entryPoints: ['src/main/screenHelpPreload.ts'], outfile: 'dist-electron/screen-help-preload.cjs' });
 await build({ ...shared, entryPoints: ['src/main/screenRegionPreload.ts'], outfile: 'dist-electron/screen-region-preload.cjs' });
+
+if (friendsEnabled) await build({ ...shared, entryPoints: ['src/main/socialPreload.ts'], outfile: 'dist-electron/social-preload.cjs' });
