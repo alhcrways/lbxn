@@ -1,6 +1,6 @@
 {
   "name": "shinchan-pet",
-  "version": "1.0.8",
+  "version": "1.0.9",
   "description": "蜡笔小新桌宠：支持聊天与多便利贴的 Windows 桌面宠物",
   "main": "dist-electron/main.cjs",
   "author": "shinchan-pet",
@@ -25,7 +25,8 @@
     "test:reminder": "node scripts/check-break-reminder.cjs && node scripts/check-walking.cjs",
     "test:logging": "node scripts/check-logging.cjs",
     "test:packaged-menu": "node scripts/check-packaged-menu.mjs",
-    "test:portable": "node scripts/check-portable.cjs"
+    "test:portable": "node scripts/check-portable.cjs",
+    "dist:installer": "npm run build && electron-builder --win nsis"
   },
   "devDependencies": {
     "@tabler/icons-react": "^3.24.0",
@@ -61,7 +62,8 @@
       "dist-electron/**",
       "assets/**",
       "!assets/walking/**",
-      "!assets/note-mascots.png"
+      "!assets/note-mascots.png",
+      "!assets/social-*"
     ],
     "win": {
       "icon": "assets/icon.png",
@@ -78,6 +80,7 @@
     "portable": {
       "unpackDirName": true,
       "artifactName": "Shinchan-Pet-${version}-Portable.${ext}"
-    }
+    },
+    "electronDist": "node_modules/electron/dist"
   }
 }

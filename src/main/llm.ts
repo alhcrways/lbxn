@@ -6,10 +6,12 @@ import type { LlmConfig, ChatMessage } from '../shared/types';
 /** SSE 流式聊天：逐 token 回调，结束时回调完整文本 */
 export async function streamChat(
   config: LlmConfig,
-  messages: { role: string; content: string }[],
+  messages: { role: string; content: string | ({ type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } })[] }[],
   onChunk: (delta: string) => void,
   onDone: (fullText: string) => void,
   onError: (err: Error) => void,
+  signal?: AbortSignal,
+  options?: { maxTokens?: number; redirect?: RequestRedirect; traceLabel?: string },
 ): Promise<void> {
   const url = `${config.baseUrl.replace(/\/+$/, '')}/chat/completions`;
 
@@ -17,6 +19,8 @@ export async function streamChat(
   try {
     const res = await fetch(url, {
       method: 'POST',
+      signal,
+      redirect: options?.redirect,
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${config.apiKey}`,
@@ -25,7 +29,7 @@ export async function streamChat(
         model: config.model,
         messages,
         stream: true,
-        max_tokens: preset ? 200 : 4096,
+        max_tokens: options?.maxTokens ?? (preset ? 200 : 4096),
         ...(preset ? { temperature: 0.8, ...preset.body } : {}),
       }),
     });

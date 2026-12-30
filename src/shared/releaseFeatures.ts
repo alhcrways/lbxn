@@ -2,5 +2,5 @@
 export const RELEASE_FEATURES = {
   growth: false,
   chat: false, // 右键菜单聊天按钮暂时隐藏。
-  chatHover: true, // 悬浮聊天图标继续可用。
+  chatHover: false, // 聊天入口由桌面红点浮条提供。
 };

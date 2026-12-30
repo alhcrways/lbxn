@@ -1,11 +1,14 @@
 import { HERO_PALETTE } from './heroPalette';
 import { RELEASE_FEATURES } from '../shared/releaseFeatures';
 
-export function controlMenuHtml(walkingEnabled = true, intervalMinutes = 60) {
+export function controlMenuHtml(walkingEnabled = true, intervalMinutes = 60, activityEnabled = true, cleanupEnabled = false) {
   const items = [
     ...(RELEASE_FEATURES.growth ? [['growth', '<svg viewBox="0 0 24 24"><path d="M8 8h8v10H8zM9 8c-2-3 2-5 3 0m3 0c2-3-2-5-3 0M6 11h12"/></svg>', '养成系统']] : []),
     ...(RELEASE_FEATURES.chat ? [['chat', '<svg viewBox="0 0 24 24"><path d="M4 5h16v12H9l-5 3z"/><path d="M8 9h8M8 13h5"/></svg>', '和小新聊天']] : []),
-    ['friends', '<svg viewBox="0 0 24 24"><path d="M3 6h18v14H3zM3 6l9 7 9-7"/></svg>', '好友消息'],
+    ['knowledge', '<svg viewBox="0 0 24 24"><path d="M4 5h15v15H6a2 2 0 0 1-2-2zM8 9h8M8 13h8"/></svg>', '知识仓库'],
+    ['screen-help', '<svg viewBox="0 0 24 24"><path d="M3 8V4h4m10 0h4v4m0 8v4h-4M7 20H3v-4"/><circle cx="12" cy="12" r="4"/></svg>', '截图问答'],
+    ['toggle-window-activity', '<svg viewBox="0 0 24 24"><path d="M4 5h16v12H4zM8 21h8m-4-4v4"/></svg>', '窗口陪伴：'+(activityEnabled?'开启':'关闭')],
+    ['toggle-folder-cleanup', '<svg viewBox="0 0 24 24"><path d="M3 7h7l2 2h9v10H3z"/></svg>', '重复文件夹：'+(cleanupEnabled?'开启':'关闭')],
     ['note', '<svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M15 4v4h4M8 12h8M8 16h6"/></svg>', '便利贴'],
     ['llmconfig', '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg>', '聊天设置'],
     ['toggle-walking', '<svg viewBox="0 0 24 24"><path d="M8 4l3 3-2 5 5 2 2 6M9 12l-4 7M11 7l5 3 4-2"/></svg>', `护眼走动提醒：${walkingEnabled ? '开启' : '关闭'}`],

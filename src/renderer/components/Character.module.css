@@ -42,3 +42,77 @@
     transform: translateY(-2px) scaleY(1.02);
   }
 }
+
+/* 编程窗口改为趴着画画：动作幅度小而连续，适合桌宠长期循环。 */
+.drawingBody {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: drawingBreath 1.8s ease-in-out infinite;
+}
+
+.drawingHead {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: drawingLook 2.4s ease-in-out infinite;
+}
+
+.drawingArm {
+  transform-box: fill-box;
+  transform-origin: 78% 92%;
+  animation: drawingStroke 0.9s ease-in-out infinite;
+}
+
+.drawingPencil {
+  transform-box: fill-box;
+  transform-origin: 0 0;
+  animation: pencilTap 0.9s ease-in-out infinite;
+}
+
+.drawingLine {
+  stroke-dasharray: 36;
+  stroke-dashoffset: 36;
+  animation: drawLine 1.8s ease-in-out infinite;
+}
+
+@keyframes drawingBreath {
+  0%,
+  100% { transform: translateY(0); }
+  50% { transform: translateY(1px); }
+}
+
+@keyframes drawingLook {
+  0%,
+  100% { transform: translateY(0) rotate(-8deg); }
+  50% { transform: translateY(1px) rotate(-10deg); }
+}
+
+@keyframes drawingStroke {
+  0%,
+  100% { transform: rotate(0deg) translate(0, 0); }
+  45% { transform: rotate(4deg) translate(1px, 2px); }
+  70% { transform: rotate(-2deg) translate(-1px, -1px); }
+}
+
+@keyframes pencilTap {
+  0%,
+  100% { transform: rotate(0deg); }
+  45% { transform: rotate(7deg) translate(1px, 2px); }
+  70% { transform: rotate(-3deg) translate(-1px, -1px); }
+}
+
+@keyframes drawLine {
+  0%,
+  20% { stroke-dashoffset: 36; opacity: .45; }
+  62%,
+  100% { stroke-dashoffset: 0; opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawingBody,
+  .drawingHead,
+  .drawingArm,
+  .drawingPencil,
+  .drawingLine {
+    animation: none;
+  }
+}

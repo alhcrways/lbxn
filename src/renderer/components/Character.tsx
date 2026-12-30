@@ -4,9 +4,11 @@
 //   资源缺失 / 加载失败 → 内置 SVG 占位形象（复古童趣火柴人风格）。
 import { useState, useEffect } from 'react';
 import type { CostumeId, AccessoryId, PoseAsset } from '../../shared/types';
+import type { ActivityPose } from '../../shared/windowActivity';
 import styles from './Character.module.css';
 
 export type Pose =
+  | ActivityPose
   | 'idle'
   | 'thinking'
   | 'shy'
@@ -16,6 +18,14 @@ export type Pose =
   | 'sleepy'
   | 'bored'
   | 'curious'
+  | 'love'
+  | 'smile'
+  | 'joy'
+  | 'sad'
+  | 'confused'
+  | 'surprised'
+  | 'encourage'
+  | 'angry-pixel'
   | 'eat'
   | 'dance'
   | 'drag'
@@ -59,11 +69,14 @@ export default function Character({ pose, costume, accessory = 'none', size = 13
   const anim = poseAsset?.kind === 'anim' ? poseAsset : undefined;
   const frames = anim?.frames;
   const frameMs = anim?.frameMs ?? DEFAULT_FRAME_INTERVAL;
+  const currentFrameMs = Array.isArray(frameMs)
+    ? frameMs[frameIdx % (frames?.length || 1)] ?? DEFAULT_FRAME_INTERVAL
+    : frameMs;
 
   // 资产标识：切换姿态 / 形象 / 动画时重置播放进度，并清空失败记录
   // （否则换形象后同名帧路径的失败缓存会永久遮蔽新资源）
   const assetKey = anim
-    ? `anim|${anim.frames.join('|')}|${anim.frameMs}`
+    ? `anim|${anim.frames.join('|')}|${JSON.stringify(anim.frameMs)}`
     : poseAsset?.kind === 'image'
       ? `img|${poseAsset.src}`
       : 'none';
@@ -75,12 +88,12 @@ export default function Character({ pose, costume, accessory = 'none', size = 13
   // 帧序列播放器：按各自帧率循环切换显示帧
   useEffect(() => {
     if (!frames || frames.length <= 1) return;
-    const timer = window.setInterval(() => {
+    const timer = window.setTimeout(() => {
       setFrameIdx((i) => (i + 1) % frames.length);
-    }, frameMs);
-    return () => window.clearInterval(timer);
+    }, currentFrameMs);
+    return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [assetKey]);
+  }, [assetKey, frameIdx, currentFrameMs]);
 
   // 帧动画资源且有可用帧 → 帧播放器
   if (frames && frames.length > 0) {
@@ -140,6 +153,14 @@ export default function Character({ pose, costume, accessory = 'none', size = 13
     );
   }
 
+  if (pose === 'typing') {
+    return <DrawingActivity size={size} />;
+  }
+
+  if (pose === 'reading' || pose === 'watching') {
+    return <ActivityPlaceholder pose={pose} size={size} />;
+  }
+
   return (
     <svg
       className={styles.svg}
@@ -154,6 +175,103 @@ export default function Character({ pose, costume, accessory = 'none', size = 13
 }
 
 /* ===================== SVG 占位形象 ===================== */
+
+/**
+ * 编程窗口姿态：保留内部 pose 名称 typing 以兼容窗口识别和自定义素材，
+ * 但画面改成参考图里的「趴在纸上画画」。手臂、画笔和纸上的线条做成
+ * 独立的小循环，避免再回到静态键盘图标。
+ */
+function DrawingActivity({ size }: { size: number }) {
+  const ink = '#3e2723';
+  const skin = '#f9c0a7';
+  return (
+    <svg
+      className={styles.svg}
+      width={size}
+      height={size * 1.2}
+      viewBox="0 0 120 144"
+      role="img"
+      aria-label="小新趴着画画"
+      data-activity-placeholder="typing"
+    >
+      {/* 画纸：放在身体下面，右下角保留一个正在完成的小涂鸦。 */}
+      <g className={styles.drawingPaper}>
+        <path d="M24 96 L104 83 L116 124 L36 140 Z" fill="#fffdf4" stroke={ink} strokeWidth="2.2" />
+        <path d="M31 101 L108 89" stroke="#d7c8b4" strokeWidth="1.2" />
+        <path d="M40 122 Q54 111 67 120 T96 112" fill="none" stroke="#a89580" strokeWidth="1.8" strokeLinecap="round" />
+        <path d="M57 103 l7 7 8-9 8 7 10-9" fill="none" stroke="#8b7662" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+        <path className={styles.drawingLine} d="M70 116 Q82 108 96 116" fill="none" stroke="#e64a19" strokeWidth="1.8" strokeLinecap="round" />
+      </g>
+
+      {/* 后腿和红色上衣，整体横向展开，模拟参考图的趴姿。 */}
+      <path d="M9 70 Q8 57 18 51 Q29 48 40 59 L48 84 Q38 101 22 101 Q10 96 9 70 Z" fill="#be0508" stroke={ink} strokeWidth="2.4" />
+      <path d="M14 55 Q5 47 7 37 Q10 31 18 36 L28 51 Z" fill="#fbeb84" stroke={ink} strokeWidth="2.2" />
+      <path d="M11 84 Q5 93 9 103 Q18 108 29 103 L37 94 Z" fill="#fbeb84" stroke={ink} strokeWidth="2.2" />
+      <path d="M11 101 Q4 106 8 111 Q17 114 25 109" fill="none" stroke={ink} strokeWidth="2.2" strokeLinecap="round" />
+
+      {/* 趴伏身体和轻微呼吸。 */}
+      <g className={styles.drawingBody}>
+        <path d="M27 68 Q34 54 52 55 Q69 58 78 73 L71 94 Q55 101 37 94 Q27 87 27 68 Z" fill="#be0508" stroke={ink} strokeWidth="2.4" />
+        <path d="M35 88 Q52 94 68 88" fill="none" stroke="#8f0507" strokeWidth="1.5" strokeLinecap="round" opacity=".55" />
+      </g>
+
+      {/* 远侧手臂压在纸边，靠近身体的一只手握笔并来回落笔。 */}
+      <path d="M39 72 Q45 79 53 91 Q56 96 52 99 Q48 100 44 94 L35 82 Z" fill="#be0508" stroke={ink} strokeWidth="2.1" strokeLinecap="round" />
+      <path d="M44 91 Q49 88 54 93 Q57 97 53 100 Q48 101 44 97 Z" fill={skin} stroke={ink} strokeWidth="1.8" />
+      <g className={styles.drawingArm}>
+        <path d="M67 70 Q73 76 79 87 L84 96 Q85 100 81 102 Q77 102 75 97 L66 84 Z" fill="#be0508" stroke={ink} strokeWidth="2.1" strokeLinecap="round" />
+        <path d="M78 94 Q83 91 87 96 Q89 100 85 103 Q80 104 77 100 Z" fill={skin} stroke={ink} strokeWidth="1.8" />
+        <g className={styles.drawingPencil}>
+          <path d="M84 98 L94 116" stroke="#8a8f95" strokeWidth="3.2" strokeLinecap="round" />
+          <path d="M93 115 l2 5 -4-3 Z" fill="#5f4637" stroke={ink} strokeWidth=".8" />
+        </g>
+      </g>
+
+      {/* 大头、眉毛和视线朝向纸面，保持小新的识别特征。 */}
+      <g className={styles.drawingHead} transform="rotate(-8 63 47)">
+        <ellipse cx="63" cy="47" rx="31" ry="25" fill={skin} stroke={ink} strokeWidth="2.4" />
+        <path d="M34 42 Q35 20 60 18 Q83 18 91 40 Q82 31 73 33 Q67 24 59 32 Q48 27 34 42 Z" fill="#060505" />
+        <ellipse cx="53" cy="48" rx="4.3" ry="5" fill="#060505" />
+        <ellipse cx="73" cy="48" rx="4.3" ry="5" fill="#060505" />
+        <circle cx="54.5" cy="46.4" r="1.2" fill="#fff" />
+        <circle cx="74.5" cy="46.4" r="1.2" fill="#fff" />
+        <path d="M44 36 Q52 30 59 36" fill="none" stroke="#060505" strokeWidth="4.5" strokeLinecap="round" />
+        <path d="M66 36 Q74 30 81 36" fill="none" stroke="#060505" strokeWidth="4.5" strokeLinecap="round" />
+        <path d="M59 61 Q64 64 69 61" fill="none" stroke={ink} strokeWidth="2" strokeLinecap="round" />
+        <ellipse cx="39" cy="58" rx="4.5" ry="2.3" fill="#ef8b78" opacity=".65" />
+        <ellipse cx="86" cy="58" rx="4.5" ry="2.3" fill="#ef8b78" opacity=".65" />
+        <path d="M32 49 Q24 48 25 57 Q27 63 35 61" fill={skin} stroke={ink} strokeWidth="2" />
+      </g>
+    </svg>
+  );
+}
+
+function ActivityPlaceholder({ pose, size }: { pose: ActivityPose; size: number }) {
+  const label = pose === 'reading' ? '看书 / 写字' : '看电视';
+  const color = pose === 'reading' ? '#e5edce' : '#f9e4b1';
+  return (
+    <svg className={styles.svg} width={size} height={size * 1.2} viewBox="0 0 120 144"
+      role="img" aria-label={`${label}（姿态占位）`} data-activity-placeholder={pose}>
+      <rect x="8" y="12" width="104" height="120" rx="24" fill="#fffdf3" stroke="#594332" strokeWidth="2.5" />
+      <circle cx="60" cy="64" r="36" fill={color} />
+      <g fill="none" stroke="#594332" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+        {pose === 'reading' ? <>
+          <path d="M60 48Q47 39 30 44v39q16-5 30 4 14-9 30-4V44q-17-5-30 4v39" fill="#fffdf3" />
+          <path d="M38 53l13 3m-13 7 13 3m18-10 13-3m-13 13 13-3" />
+          <path d="M81 83l12-17 5 4-12 17-7 3z" fill="#efc75e" />
+        </> : <>
+          <path d="M48 29l12 10 12-10M42 92h36M51 86v6m18-6v6" />
+          <rect x="28" y="40" width="64" height="46" rx="7" fill="#fffdf3" />
+          <rect x="35" y="47" width="42" height="32" rx="4" fill="#d7e8f2" />
+          <path d="M51 55l12 8-12 8z" fill="#efc75e" />
+          <circle cx="84" cy="55" r="1" /><circle cx="84" cy="66" r="1" />
+        </>}
+      </g>
+      <text x="60" y="116" textAnchor="middle" fill="#594332" fontSize="12" fontWeight="600"
+        fontFamily="Microsoft YaHei UI, Microsoft YaHei, sans-serif">{label}</text>
+    </svg>
+  );
+}
 
 function PlaceholderFigure({
   pose,

@@ -19,14 +19,17 @@ import { SHINCHAN_PERSONA } from '../shared/persona';
 import { BreakReminder } from './breakReminder';
 import { PetWalker } from './petWalking';
 import { guardConsolePipes } from './logging';
-import { setupSocial } from './socialWindow';
+import { desktopWindows } from './desktopWindows';
+import { openKnowledgeRepository, registerKnowledgeIpc, restorePinnedKnowledge, restorePinnedKnowledgeFolder } from './knowledgeRepository';
+import { openScreenHelp, registerScreenHelpIpc } from './screenHelp';
+import { createCompanionBar, syncCompanionBar } from './companionBar';
+import { windowActivityState, folderCleanupState, configureWindowActivity, configureFolderCleanup, startCompanionMonitoring } from './companionMonitoring';
 import type { StoreKey, TrayCommand, WinBounds, LlmConfig, ChatMessage, StickyNote, NoteColor, CostumeAssets, ServerAuth, OutfitData, PetState } from '../shared/types';
 
 guardConsolePipes();
 
 let win: BrowserWindow | null = null;
 let tray: Tray | null = null;
-let social: ReturnType<typeof setupSocial> | null = null;
 let passthrough = false;
 let transparentPassthrough = false;
 let appliedIgnoreMouse: boolean | null = null;
@@ -214,6 +217,7 @@ function createWindow() {
     },
   });
 
+  desktopWindows.pet = win;
   win.webContents.on('did-finish-load', () => win?.webContents.setZoomFactor(petScale));
   setCaptureFriendlyAlwaysOnTop(win, true);
 
@@ -244,6 +248,7 @@ function createWindow() {
     const pet = win;
     if (!pet || pet.isDestroyed()) return;
     tickWalking(Date.now());
+    syncCompanionBar();
     const cursor = screen.getCursorScreenPoint(), bounds = pet.getBounds();
     const zoom = pet.webContents.getZoomFactor();
     pet.webContents.send('pet-cursor-position', { x: (cursor.x - bounds.x) / zoom, y: (cursor.y - bounds.y) / zoom });
@@ -253,6 +258,7 @@ function createWindow() {
     clearInterval(cursorTimer);
     if (chatWin && !chatWin.isDestroyed()) chatWin.close();
     win = null;
+    desktopWindows.pet = null;
   });
 }
 
@@ -406,7 +412,7 @@ function openMenuWindow() {
 
   ensureChromiumRuntimeAssets();
   const menuW = 224;
-  const menuH = 408 + (RELEASE_FEATURES.growth ? 44 : 0) + (RELEASE_FEATURES.chat ? 44 : 0);
+  const menuH = 560 + (RELEASE_FEATURES.growth ? 44 : 0) + (RELEASE_FEATURES.chat ? 44 : 0);
   const b = win.getBounds();
   const { workArea } = screen.getPrimaryDisplay();
   // 手机连接入口暂从 UI 隐藏（功能代码保留，恢复时把菜单项加回即可）
@@ -422,7 +428,7 @@ function openMenuWindow() {
   // 水平夹取到工作区内
   mx = Math.max(workArea.x, Math.min(mx, workArea.x + workArea.width - menuW));
 
-  const html = controlMenuHtml(breakReminder.enabled, breakReminder.intervalMinutes);
+  const html = controlMenuHtml(breakReminder.enabled, breakReminder.intervalMinutes, windowActivityState.enabled, folderCleanupState.enabled);
 
   menuWin = new BrowserWindow({
     x: mx,
@@ -442,6 +448,7 @@ function openMenuWindow() {
       nodeIntegration: true,
     },
   });
+  desktopWindows.menu = menuWin;
   setCaptureFriendlyAlwaysOnTop(menuWin, true);
 
   const currentMenu = menuWin;
@@ -462,6 +469,7 @@ function openMenuWindow() {
   // 面板保持打开，由关闭按钮、Escape 或再次右键手动收起。
   menuWin.on('closed', () => {
     menuWin = null;
+    desktopWindows.menu = null;
   });
 }
 
@@ -560,11 +568,12 @@ function openChatWindow() {
     show: false,
     webPreferences: { contextIsolation: false, nodeIntegration: true },
   });
+  desktopWindows.chat = chatWin;
   setCaptureFriendlyAlwaysOnTop(chatWin, true);
   positionChatWindow();
   const current = chatWin;
   current.on('closed', () => {
-    if (chatWin === current) chatWin = null;
+    if (chatWin === current) { chatWin = null; desktopWindows.chat = null; }
     win?.webContents.send('chat-window-state', false);
   });
   void current.loadURL(htmlDataUrl(chatWindowHtml())).then(async () => {
@@ -643,6 +652,7 @@ function createNoteWindow(note: StickyNote, focus = true) {
       if (!nw.isDestroyed() && !updateNote(note.id, { bounds: nw.getBounds() }).ok) nw.webContents.send('note:save-error');
     }, 250);
   };
+  nw.on('restore', () => { if (!nw.isDestroyed()) nw.setSkipTaskbar(true); });
   nw.on('moved', saveBounds);
   nw.on('resized', saveBounds);
   let closing = false;
@@ -815,11 +825,11 @@ function scanCostume(costume: string): CostumeAssets {
   const rel = `character/${costume}`;
 
   /** 读子目录内 frame.txt，返回帧间隔毫秒；不存在/无效则返回默认 */
-  const readFrameMs = (dir: string): number => {
+  const readFrameMs = (dir: string): number | number[] => {
     try {
       const raw = readFileSync(join(dir, 'frame.txt'), 'utf8').trim();
-      const n = parseInt(raw, 10);
-      if (Number.isFinite(n) && n >= 16 && n <= 2000) return n;
+      const values = raw.split(/[,\s]+/).filter(Boolean).map(Number);
+      if (values.length && values.every(n => Number.isFinite(n) && n >= 16 && n <= 2000)) return values.length === 1 ? values[0] : values;
     } catch {
       /* frame.txt 不存在或读失败 → 用默认 */
     }
@@ -873,6 +883,7 @@ function scanCostume(costume: string): CostumeAssets {
       const frames = listFrames(join(root, 'random', dirName));
       if (frames.length > 0) {
         result.random.push({ dir: dirName, frames, frameMs: readFrameMs(join(root, 'random', dirName)) });
+        if (dirName === 'eat') result.poses.eat = { kind: 'anim', frames, frameMs: readFrameMs(join(root, 'random', dirName)) };
       }
     }
 
@@ -1081,9 +1092,10 @@ function handleMenuCommand(cmd: string) {
   if (cmd === 'size-reset') { changePetScale(1); return; }
   if (cmd === 'size-larger') { changePetScale(petScale + 0.1); return; }
   switch (cmd) {
-    case 'friends':
-      social?.open();
-      break;
+    case 'knowledge': openKnowledgeRepository(); break;
+    case 'screen-help': void openScreenHelp().catch(() => dialog.showErrorBox('截图问答', '暂时无法打开截图问答。')); break;
+    case 'toggle-window-activity': configureWindowActivity(!windowActivityState.enabled); menuWin?.close(); break;
+    case 'toggle-folder-cleanup': configureFolderCleanup(!folderCleanupState.enabled); menuWin?.close(); break;
     case 'growth':
       win?.webContents.send('tray-command', 'open-growth');
       break;
@@ -1116,7 +1128,6 @@ function createTray() {
 
   const rebuild = () => {
     const menu = Menu.buildFromTemplate([
-      { label: '好友消息 / 加好友', click: () => social?.open() },
       { label: '桌宠大小', submenu: [
         { label: '缩小', click: () => changePetScale(petScale - 0.1) },
         { label: '恢复默认大小', click: () => changePetScale(1) },
@@ -1125,6 +1136,10 @@ function createTray() {
       { label: '护眼走动提醒', type: 'checkbox', checked: breakReminder.enabled, click: () => { toggleWalking(); rebuild(); } },
       { label: '设置护眼提醒间隔…', click: () => { if (menuWin) menuWin.focus(); else openMenuWindow(); } },
       { label: '便利贴 / 便签夹', click: () => openNoteEditor() },
+      { label: '知识仓库', click: () => openKnowledgeRepository() },
+      { label: '截图问答', click: () => { void openScreenHelp().catch(() => dialog.showErrorBox('截图问答', '暂时无法打开截图问答。')); } },
+      ...(windowActivityState.supported ? [{ label: '随窗口切换陪伴姿态', type: 'checkbox' as const, checked: windowActivityState.enabled, click: () => { configureWindowActivity(!windowActivityState.enabled); rebuild(); } }] : []),
+      ...(folderCleanupState.supported ? [{ label: '自动整理重复文件夹', type: 'checkbox' as const, checked: folderCleanupState.enabled, click: () => { configureFolderCleanup(!folderCleanupState.enabled); rebuild(); } }] : []),
       ...(RELEASE_FEATURES.growth ? [{ label: '养成系统 🍫', click: () => sendTrayCommand('open-growth') }] : []),
       { type: 'separator' },
       { label: `${passthrough ? '✓ ' : ''}鼠标穿透`, click: () => { sendTrayCommand('toggle-passthrough'); rebuild(); } },
@@ -1312,6 +1327,12 @@ function registerIpc() {
   });
   ipcMain.on('note:new', (event, id: string) => { if (ownNote(event.sender, id)) newNoteWindow(); });
   ipcMain.on('note:folder', (event, id: string) => { if (ownNote(event.sender, id)) openNoteEditor(noteWins.get(id)); });
+  ipcMain.on('note:minimize', (event, id: string) => {
+    if (!ownNote(event.sender, id)) return;
+    const note = noteWins.get(id)!;
+    if (!updateNote(id, { bounds: note.getBounds() }).ok) { note.webContents.send('note:save-error'); return; }
+    note.setSkipTaskbar(false); note.minimize();
+  });
   ipcMain.on('note:close', (event, id: string, content?: string) => {
     if (!ownNote(event.sender, id)) return;
     const nw = noteWins.get(id)!;
@@ -1396,12 +1417,20 @@ if (!app.requestSingleInstanceLock()) {
     createWindow();
     createTray();
     registerIpc();
-    social = setupSocial(() => win, count => {
-      win?.webContents.send('friends-unread', count);
-      tray?.setToolTip(count ? `蜡笔小新桌宠 · ${count} 条好友消息/申请未查看` : '蜡笔小新桌宠');
-    });
+    registerKnowledgeIpc();
+    registerScreenHelpIpc();
+    startCompanionMonitoring();
+    createCompanionBar({
+      chat: () => { win?.webContents.send('tray-command', 'open-chat'); },
+      note: () => openNoteEditor(),
+      knowledge: () => openKnowledgeRepository(),
+      screen: () => { void openScreenHelp().catch(() => dialog.showErrorBox('截图问答', '暂时无法打开截图问答。')); },
+      menu: () => openMenuWindow(),
+    }, () => !!(dragState || savedPetBounds || menuWin || configWin || chatWin));
     // 还原固定在桌面的便利贴
     restorePinnedNotes();
+    restorePinnedKnowledge();
+    restorePinnedKnowledgeFolder();
 
     // 只在开发环境转发日志；正式桌面程序不能依赖启动器的控制台。
     if (isDev) {

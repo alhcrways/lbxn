@@ -57,3 +57,12 @@ dist-social/
 # 行走素材保留当前配色源图，旧的生成候选仅保留在本机
 /assets/walking/walk-sheet*.png
 !/assets/walking/walk-sheet-default-palette.png
+
+# 知识页窗口由构建生成
+assets/knowledge-window.html
+
+# 保留窗口联动使用的进食动画
+!/src/renderer/public/character/default/random/
+/src/renderer/public/character/default/random/*
+!/src/renderer/public/character/default/random/eat/
+!/src/renderer/public/character/default/random/eat/**

@@ -1,7 +1,7 @@
 // 主进程 / 渲染进程共享的类型定义
 
 /** 存储键（对应 PRD 的三张表 + 运行状态 + 聊天 + 便利贴 + 手机连接） */
-export type StoreKey = 'log' | 'growth' | 'outfit' | 'state' | 'chat' | 'llmConfig' | 'notes' | 'serverAuth';
+export type StoreKey = 'log' | 'growth' | 'outfit' | 'state' | 'chat' | 'llmConfig' | 'notes' | 'knowledge' | 'serverAuth';
 
 /** 互动类型：点击 / 拖拽 / 喂食 / 换装 / 系统状态变更 / 聊天 */
 export type InteractionType = 'click' | 'drag' | 'feed' | 'outfit' | 'system' | 'chat';
@@ -56,7 +56,7 @@ export interface OutfitData {
 /** 帧动画：帧序列（相对 character 根的 URL）+ 帧间隔毫秒 */
 export interface FrameAnim {
   frames: string[];
-  frameMs: number;
+  frameMs: number | number[];
 }
 
 /** 单个姿态的资源：单图或帧动画 */
@@ -123,6 +123,18 @@ export interface StickyNote {
   /** 创建时间戳 */
   createdAt: number;
   /** 最后更新时间戳 */
+  updatedAt: number;
+}
+
+export interface KnowledgePage {
+  id: string;
+  title: string;
+  content: string;
+  contentHtml?: string;
+  color: NoteColor;
+  pinned: boolean;
+  bounds?: WinBounds;
+  createdAt: number;
   updatedAt: number;
 }
 

@@ -5,7 +5,7 @@
 import { app } from 'electron';
 import { readFileSync, writeFileSync, mkdirSync, existsSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
-import type { LogEntry, GrowthData, OutfitData, PetState, StoreKey, ChatMessage, LlmConfig, StickyNote, ServerAuth } from '../shared/types';
+import type { LogEntry, GrowthData, OutfitData, PetState, StoreKey, ChatMessage, LlmConfig, StickyNote, KnowledgePage, ServerAuth } from '../shared/types';
 
 export type { StoreKey };
 
@@ -17,6 +17,7 @@ interface Stores {
   chat: ChatMessage[];
   llmConfig: LlmConfig;
   notes: StickyNote[];
+  knowledge: KnowledgePage[];
   serverAuth: ServerAuth;
 }
 
@@ -46,6 +47,7 @@ const defaults = (): Stores => ({
     model: 'deepseek-flash',
   },
   notes: [],
+  knowledge: [],
   serverAuth: { token: '' },
 });
 
@@ -79,7 +81,7 @@ export function initStores() {
         const parsed = JSON.parse(readFileSync(filePath(key), 'utf-8'));
         // 数组类型（log / chat / notes）必须保持数组：对象 spread 会把 [] 变成 {}，
         // 导致后续 .slice/.push 抛 TypeError
-        const isArrKey = key === 'log' || key === 'chat' || key === 'notes';
+        const isArrKey = key === 'log' || key === 'chat' || key === 'notes' || key === 'knowledge';
         target[key] = isArrKey
           ? (Array.isArray(parsed) ? parsed : fallback)
           : { ...(fallback as object), ...parsed };
@@ -99,7 +101,7 @@ export function initStores() {
 function persist(key: StoreKey): { ok: boolean; error?: string } {
   try {
     const path = filePath(key);
-    if (key === 'notes') {
+    if (key === 'notes' || key === 'knowledge') {
       // Replace complete JSON only after writing succeeds; avoid a truncated note file.
       writeFileSync(`${path}.tmp`, JSON.stringify(bag()[key], null, 2), 'utf-8');
       renameSync(`${path}.tmp`, path);
@@ -190,5 +192,32 @@ export function deleteNote(id: string) {
   s.notes = s.notes.filter((n) => n.id !== id);
   const result = persist('notes');
   if (!result.ok) s.notes = previous;
+  return result;
+}
+
+/** 创建并保存知识页。 */
+export function appendKnowledgePage(page: Omit<KnowledgePage, 'id' | 'createdAt' | 'updatedAt'>) {
+  const s = S();
+  if (s.knowledge.length >= 200) return { ok: false, result: null, error: '知识仓库最多保存 200 页，请先删除不需要的内容。' };
+  const full: KnowledgePage = { ...page, id: uid(), createdAt: now(), updatedAt: now() };
+  s.knowledge.push(full);
+  const result = persist('knowledge');
+  if (!result.ok) s.knowledge = s.knowledge.filter(item => item.id !== full.id);
+  return { result: full, ...result };
+}
+export function updateKnowledgePage(id: string, patch: Partial<Pick<KnowledgePage, 'title' | 'content' | 'contentHtml' | 'color' | 'pinned' | 'bounds'>>) {
+  const s = S(), index = s.knowledge.findIndex(item => item.id === id);
+  if (index < 0) return { ok: false, error: '找不到这页知识内容。' };
+  const previous = s.knowledge[index];
+  s.knowledge[index] = { ...previous, ...patch, updatedAt: now() };
+  const result = persist('knowledge');
+  if (!result.ok) s.knowledge[index] = previous;
+  return result;
+}
+export function deleteKnowledgePage(id: string) {
+  const s = S(), previous = s.knowledge;
+  s.knowledge = previous.filter(item => item.id !== id);
+  const result = persist('knowledge');
+  if (!result.ok) s.knowledge = previous;
   return result;
 }

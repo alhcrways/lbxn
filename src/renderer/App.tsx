@@ -5,6 +5,7 @@ import PetStage, { type Bubble, type Gesture } from './components/PetStage';
 import GrowthOverlay from './components/GrowthOverlay';
 import ToastHub, { type ToastItem } from './components/Toast';
 import type { Pose } from './components/Character';
+import { ACTIVITY_POSES, type WindowActivityState } from '../shared/windowActivity';
 import { QUOTE_GROUPS, EMOTION_LOG_TEXT } from './data/quotes';
 import { SNACKS, levelForXp, SNACK_REWARD_INTERVAL, LEVELS } from './data/config';
 import { PET_SIZE, EXPANDED_SIZE } from './data/windowSizes';
@@ -51,6 +52,13 @@ function basePose(_emotion: Emotion): Pose {
 }
 
 export default function App() {
+  const [windowActivity, setWindowActivity] = useState<WindowActivityState>({ enabled: false, supported: false, available: false, activity: 'default' });
+  useEffect(() => {
+    let active = true, received = false;
+    const off = window.petAPI.onWindowActivity(state => { received = true; setWindowActivity(state); });
+    void window.petAPI.getWindowActivity().then(state => { if (active && !received && state) setWindowActivity(state); });
+    return () => { active = false; off(); };
+  }, []);
   const [ready, setReady] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [mode, setMode] = useState<Mode>('pet');
@@ -558,7 +566,8 @@ export default function App() {
   // 眨眼是固定待机；未提供眨眼素材的服装继续使用自己的站姿。
   const displayPose: Pose = walking.reminderActive && costumeAssets?.poses[`walk-${walking.direction}`]
     ? `walk-${walking.direction}`
-    : chatLoading && costumeAssets?.poses.thinking ? 'thinking' : pose;
+    : chatLoading && costumeAssets?.poses.thinking ? 'thinking' : pose === 'idle' && windowActivity.enabled && windowActivity.available && windowActivity.activity !== 'default'
+      ? ACTIVITY_POSES[windowActivity.activity] : pose;
   const poseAsset: PoseAsset | undefined = displayPose === 'idle'
     ? costumeAssets?.poses.blink ?? costumeAssets?.poses.idle
     : displayPose === 'shy' && costume === 'default'
