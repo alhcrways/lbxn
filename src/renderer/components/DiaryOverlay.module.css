@@ -76,15 +76,6 @@
   padding: 0 var(--pad) var(--sp-3);
 }
 
-.body::-webkit-scrollbar {
-  width: 6px;
-}
-
-.body::-webkit-scrollbar-thumb {
-  background: var(--divider);
-  border-radius: 3px;
-}
-
 /* 空状态 */
 .empty {
   display: flex;

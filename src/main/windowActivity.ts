@@ -3,11 +3,11 @@ import type { WindowActivity } from '../shared/windowActivity';
 
 // Match applications first. A code file called “YouTube.ts” in an IDE should
 // stay a coding activity; a folder called “腾讯文档” should stay the desktop.
-const CODE_APPS = /^(?:code(?: - insiders|-insiders)?|cursor|windsurf|trae|devenv|idea(?:64)?|pycharm(?:64)?|webstorm(?:64)?|clion(?:64)?|rider(?:64)?|goland(?:64)?|datagrip(?:64)?|studio(?:64)?|sublime_text|notepad\+\+|zed|windowsterminal|powershell|pwsh|cmd)$/i;
-const DOCUMENT_APPS = /^(?:winword|excel|powerpnt|onenote|wps|wpp|et|wpsoffice|acrord32|acrobat|foxitpdfreader|foxitreader|sumatrapdf|typora|obsidian|notepad|soffice(?:\.bin)?|swriter|scalc|simpress)$/i;
-const VIDEO_APPS = /^(?:vlc|mpv|potplayer(?:64)?|mpc-hc(?:64)?|mpc-be(?:64)?|wmplayer|video\.?ui|microsoft\.media\.player|qqlive|iqiyi|youku)$/i;
+const CODE_APPS = /^(?:code(?: - insiders|-insiders)?|cursor|windsurf|trae|codex|devenv|idea(?:64)?|pycharm(?:64)?|webstorm(?:64)?|clion(?:64)?|rider(?:64)?|goland(?:64)?|datagrip(?:64)?|studio(?:64)?|sublime_text|notepad\+\+|zed|windowsterminal|powershell|pwsh|cmd)$/i;
+const DOCUMENT_APPS = /^(?:winword|excel|powerpnt|onenote|wps|wpp|et|wpsoffice|acrord32|acrobat|foxitpdfreader|foxitreader|sumatrapdf|typora|obsidian|notion|notepad|soffice(?:\.bin)?|swriter|scalc|simpress)$/i;
+const VIDEO_APPS = /^(?:vlc|mpv|potplayer(?:64)?|mpc-hc(?:64)?|mpc-be(?:64)?|wmplayer|video\.?ui|microsoft\.media\.player|qqlive|iqiyi|youku|bilibili)$/i;
 const BROWSERS = /^(?:chrome|msedge|firefox|brave|opera|vivaldi|arc|360chrome|360se|qqbrowser)$/i;
-const VIDEO_TITLES = /(?:youtube|优酷|爱奇艺|腾讯视频|芒果TV|netflix|twitch|西瓜视频|抖音|douyin|秀看影视|showkan(?:\.com)?|\.(?:mp4|mkv|webm|mov|avi|flv|m4v)(?:\s|$|[-—|]))/i;
+const VIDEO_TITLES = /(?:哔哩哔哩|bilibili|youtube|优酷|爱奇艺|腾讯视频|芒果TV|netflix|twitch|西瓜视频|抖音|douyin|秀看影视|showkan(?:\.com)?|\.(?:mp4|mkv|webm|mov|avi|flv|m4v)(?:\s|$|[-—|]))/i;
 const CODE_TITLES = /(?:github|gitlab|stack\s*overflow|codepen|codesandbox|replit|vscode\.dev|github\.dev|visual studio code)/i;
 const DOCUMENT_TITLES = /(?:腾讯文档|金山文档|飞书(?:云)?文档|石墨文档|语雀|google\s+(?:docs|sheets|slides)|docs\.google|(?:^|\s|[-—|])(?:word|excel|powerpoint)\s+(?:online|for the web)|\.(?:pdf|docx?|xlsx?|pptx?|odt|ods|odp)(?:\s|$|[-—|]))/i;
 

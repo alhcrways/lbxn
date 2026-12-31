@@ -1,11 +1,24 @@
 // preload：通过 contextBridge 暴露安全 API 给渲染进程
 import { contextBridge, ipcRenderer } from 'electron';
-import type { WindowActivityState } from '../shared/windowActivity';
 import type { StoreKey, TrayCommand, WinBounds, LogEntry, ChatMessage, CostumeAssets, WalkingState } from '../shared/types';
-
-declare const __SHINCHAN_FRIENDS__: boolean;
+import type { WindowActivityState } from '../shared/windowActivity';
+import type { PetTimerState } from '../shared/petTimer';
 
 const api = {
+  getPetTimer: () => ipcRenderer.invoke('pet:getTimer') as Promise<PetTimerState | null>,
+  togglePetTimer: () => ipcRenderer.invoke('quick-chat:toggle-timer') as Promise<PetTimerState | null>,
+  resetPetTimer: () => ipcRenderer.invoke('quick-chat:reset-timer') as Promise<PetTimerState | null>,
+  onPetTimer: (cb: (state: PetTimerState) => void) => {
+    const listener = (_event: unknown, state: PetTimerState) => cb(state);
+    ipcRenderer.on('pet-timer-state', listener);
+    return () => { ipcRenderer.off('pet-timer-state', listener); };
+  },
+  getWindowActivity: () => ipcRenderer.invoke('pet:getWindowActivity') as Promise<WindowActivityState | null>,
+  onWindowActivity: (cb: (state: WindowActivityState) => void) => {
+    const listener = (_event: unknown, state: WindowActivityState) => cb(state);
+    ipcRenderer.on('window-activity-state', listener);
+    return () => { ipcRenderer.off('window-activity-state', listener); };
+  },
   // ---- 数据 ----
   getData: (key: StoreKey) => ipcRenderer.invoke('pet:getData', key) as Promise<unknown>,
   setData: (key: StoreKey, value: unknown) =>
@@ -15,6 +28,11 @@ const api = {
   updateLogNote: (id: string, note: string) =>
     ipcRenderer.invoke('pet:updateLogNote', id, note) as Promise<{ ok: boolean; error?: string }>,
   dismissWalkingReminder: () => ipcRenderer.invoke('pet:dismissWalkingReminder') as Promise<WalkingState>,
+  snoozeBreakReminder: () => ipcRenderer.invoke('pet:snoozeBreakReminder') as Promise<WalkingState | null>,
+  completeScheduledReminder: (id: string) =>
+    ipcRenderer.invoke('pet:completeScheduledReminder', id) as Promise<{ ok: boolean; error?: string }>,
+  recommendSpeakingCourse: (key: string) =>
+    ipcRenderer.invoke('pet:speaking-practice', key, 'recommend') as Promise<{ ok: boolean; error?: string }>,
   getWalkingState: () => ipcRenderer.invoke('pet:getWalkingState') as Promise<WalkingState>,
   setPetPointerHeld: (held: boolean) => ipcRenderer.send('pet:pointerHeld', held),
   setWalkingReady: (ready: boolean) => ipcRenderer.send('pet:walkingReady', ready),
@@ -32,6 +50,7 @@ const api = {
   /** 打开或关闭独立聊天小窗；主桌宠窗口不再因聊天而伸缩。 */
   setChatWindowOpen: (open: boolean) =>
     ipcRenderer.invoke('pet:setChatWindowOpen', open) as Promise<{ open: boolean }>,
+  openQuickChat: () => ipcRenderer.invoke('pet:openQuickChat') as Promise<{ open: boolean }>,
   onChatWindowState: (cb: (open: boolean) => void) => {
     const listener = (_e: unknown, open: boolean) => cb(open);
     ipcRenderer.on('chat-window-state', listener);
@@ -57,25 +76,7 @@ const api = {
   command: (cmd: TrayCommand) => ipcRenderer.invoke('pet:command', cmd),
   /** 右键 → 弹出独立菜单窗口 */
   openMenu: () => ipcRenderer.invoke('pet:openMenu'),
-  getWindowActivity: () => ipcRenderer.invoke('pet:getWindowActivity') as Promise<WindowActivityState | null>,
-  onWindowActivity: (cb: (state: WindowActivityState) => void) => {
-    const listener = (_event: unknown, state: WindowActivityState) => cb(state);
-    ipcRenderer.on('window-activity-state', listener);
-    return () => { ipcRenderer.off('window-activity-state', listener); };
-  },
-  ...(__SHINCHAN_FRIENDS__ ? {
-  openFriends: () => ipcRenderer.invoke('pet:openFriends'),
-  friendsUnread: () => ipcRenderer.invoke('pet:friendsUnread') as Promise<number>,
-  onFriendsUnread: (cb: (count: number) => void) => {
-    const listener = (_event: unknown, count: number) => cb(count);
-    ipcRenderer.on('friends-unread', listener);
-    return () => { ipcRenderer.off('friends-unread', listener); };
-  },
-  } : {}),
-  quit: () => ipcRenderer.invoke('pet:quit'),
-  /** 扫描 character/{costume}/ 目录，返回该形象资源清单（姿态单图/动画 + 随机池 + 时段池） */
-  listCostumeAssets: (costume: string) =>
-    ipcRenderer.invoke('pet:listCostumeAssets', costume) as Promise<CostumeAssets>,
+  listCostumeAssets: (costume: string) => ipcRenderer.invoke('pet:listCostumeAssets', costume) as Promise<CostumeAssets>,
   // ---- 聊天（DeepSeek 流式） ----
   /** 发送聊天消息，流式 chunk 通过 onChatChunk 回调推送 */
   chat: (message: string) =>

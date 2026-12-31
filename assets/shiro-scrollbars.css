@@ -1,0 +1,52 @@
+@media (forced-colors: none) {
+  :root {
+    --shiro-scrollbar-size: 38px;
+    --shiro-scrollbar-inset: 18px;
+  }
+
+  textarea {
+    --shiro-scrollbar-size: 28px;
+    --shiro-scrollbar-inset: 6px;
+  }
+
+  ::-webkit-scrollbar {
+    width: var(--shiro-scrollbar-size);
+    height: var(--shiro-scrollbar-size);
+  }
+
+  ::-webkit-scrollbar-track:vertical {
+    margin-block: var(--shiro-scrollbar-inset);
+    background: url("./note-decor/shiro-leash-vertical.png") center / 42% 100% no-repeat;
+  }
+
+  ::-webkit-scrollbar-track:horizontal {
+    margin-inline: 6px;
+    background: url("./note-decor/shiro-leash-horizontal.png") center / 100% 42% no-repeat;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: url("./note-decor/shiro-scrollbar.png") center / calc(var(--shiro-scrollbar-size) - 3px) auto no-repeat;
+  }
+
+  ::-webkit-scrollbar-thumb:vertical {
+    min-height: calc(var(--shiro-scrollbar-size) - 8px);
+  }
+
+  ::-webkit-scrollbar-thumb:horizontal {
+    min-width: var(--shiro-scrollbar-size);
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background-size: calc(var(--shiro-scrollbar-size) - 1px) auto;
+  }
+
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  @media (max-height: 420px) {
+    :root {
+      --shiro-scrollbar-inset: 6px;
+    }
+  }
+}

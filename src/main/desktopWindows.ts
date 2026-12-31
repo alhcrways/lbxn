@@ -1,6 +1,6 @@
 import { BrowserWindow } from 'electron';
 import { dirname, join } from 'node:path';
-import { copyFileSync, existsSync, statSync } from 'node:fs';
+import { copyFileSync, existsSync, statSync, readFileSync } from 'node:fs';
 
 export const desktopWindows = {
   pet: null as BrowserWindow | null,
@@ -10,9 +10,26 @@ export const desktopWindows = {
   capturingScreen: false,
 };
 
-/** Preserve UTF-8 when loading local HTML in a data URL. */
+let shiroScrollbarCss: string | undefined;
+function getShiroScrollbarCss() {
+  if (shiroScrollbarCss !== undefined) return shiroScrollbarCss;
+  try {
+    const assets = join(__dirname, '../assets');
+    shiroScrollbarCss = readFileSync(join(assets, 'shiro-scrollbars.css'), 'utf8')
+      .replace(/url\("\.\/(note-decor\/shiro-[a-z-]+\.png)"\)/g, (_source, file: string) => {
+        const image = readFileSync(join(assets, file), 'base64');
+        return 'url("data:image/png;base64,' + image + '")';
+      });
+    return shiroScrollbarCss;
+  } catch {
+    return '';
+  }
+}
+
+/** Preserve the complete UTF-8 document; long percent-encoded data URLs can fail on Windows. */
 export function htmlDataUrl(html: string) {
-  return 'data:text/html;charset=utf-8;base64,' + Buffer.from(html, 'utf8').toString('base64');
+  const document = html.replace('<style>', () => `<style>\n${getShiroScrollbarCss()}\n`);
+  return `data:text/html;charset=utf-8;base64,${Buffer.from(document, 'utf8').toString('base64')}`;
 }
 
 /**

@@ -1,100 +1,40 @@
-// 多服务商 OpenAI 兼容协议调用封装
-// 使用 Node 22 全局 fetch + 手动解析 SSE 流，零额外依赖
-import { findModelPreset } from './modelPresets';
+import type { ModelMessage } from 'ai';
+import type { ModelTokenUsage } from '../shared/modelUsage';
 import type { LlmConfig, ChatMessage } from '../shared/types';
+import { findModelPreset } from './modelPresets';
+import { runSdkText } from './modelText';
 
-/** SSE 流式聊天：逐 token 回调，结束时回调完整文本 */
+type ChatInputPart = { type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } };
+
 export async function streamChat(
   config: LlmConfig,
-  messages: { role: string; content: string | ({ type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } })[] }[],
+  messages: { role: string; content: string | ChatInputPart[] }[],
   onChunk: (delta: string) => void,
-  onDone: (fullText: string) => void,
-  onError: (err: Error) => void,
+  done: (fullText: string) => void,
+  failed: (err: Error) => void,
   signal?: AbortSignal,
-  options?: { maxTokens?: number; redirect?: RequestRedirect; traceLabel?: string },
+  options?: { onUsage?: (usage: ModelTokenUsage) => void; maxTokens?: number; redirect?: RequestRedirect; traceLabel?: string },
 ): Promise<void> {
-  const url = `${config.baseUrl.replace(/\/+$/, '')}/chat/completions`;
-
-  const preset = findModelPreset(config);
+  const sdkMessages = messages.flatMap<ModelMessage>(({ role, content }) => {
+    if (typeof content === 'string') return role === 'system' || role === 'user' || role === 'assistant' ? [{ role, content }] : [];
+    if (role !== 'user') return [];
+    return [{ role, content: content.map(part => part.type === 'text' ? part : { type: 'image' as const, image: part.image_url.url }) }];
+  });
   try {
-    const res = await fetch(url, {
-      method: 'POST',
-      signal,
-      redirect: options?.redirect,
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${config.apiKey}`,
-      },
-      body: JSON.stringify({
-        model: config.model,
-        messages,
-        stream: true,
-        max_tokens: options?.maxTokens ?? (preset ? 200 : 4096),
-        ...(preset ? { temperature: 0.8, ...preset.body } : {}),
-      }),
+    const result = await runSdkText(config, sdkMessages, onChunk, {
+      label: options?.traceLabel ?? '生成模型回复',
+      maxOutputTokens: options?.maxTokens ?? (findModelPreset(config) ? 200 : 4096),
+      signal, redirect: options?.redirect, wantUsage: !!options?.onUsage,
     });
-
-    if (!res.ok) {
-      const errText = await res.text().catch(() => '');
-      // 常见错误：401 密钥无效 / 429 额度不足 / 5xx 服务端
-      const hint =
-        res.status === 401 ? 'API Key 无效或未授权' :
-        res.status === 404 ? '模型不存在或当前账号未开通' :
-        res.status === 403 ? '没有模型访问权限，请检查服务商和地域' :
-        res.status === 429 ? '请求过于频繁或额度不足' :
-        res.status >= 500 ? '模型服务暂时不可用' : '';
-      onError(new Error(`${res.status} ${hint || errText || '请求失败'}`));
-      return;
-    }
-
-    const reader = res.body?.getReader();
-    if (!reader) {
-      onError(new Error('无法读取响应流'));
-      return;
-    }
-
-    const decoder = new TextDecoder();
-    let buffer = '';
-    let fullText = '';
-    const finish = () => fullText.trim() ? onDone(fullText) : onError(new Error('模型未返回文字，请检查模型是否可用后重试'));
-    const consume = (line: string): boolean => {
-      const trimmed = line.trim();
-      if (!trimmed.startsWith('data:')) return false;
-      const data = trimmed.slice(5).trimStart();
-      if (data === '[DONE]') { finish(); return true; }
-      let json;
-      try { json = JSON.parse(data); } catch { return false; }
-      if (json.error) { onError(new Error('模型服务返回错误，请检查账号权限或额度')); return true; }
-      const delta = json.choices?.[0]?.delta?.content;
-      if (typeof delta === 'string' && delta) { fullText += delta; onChunk(delta); }
-      return false;
-    };
-
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) {
-        buffer += decoder.decode();
-        if (buffer.trim() && consume(buffer)) return;
-        break;
-      }
-      buffer += decoder.decode(value, { stream: true });
-
-      const lines = buffer.split('\n');
-      buffer = lines.pop() ?? '';
-
-      for (const line of lines) {
-        if (consume(line)) return;
-      }
-    }
-
-    finish();
-  } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e);
-    if (msg.includes('fetch failed') || msg.includes('ENOTFOUND') || msg.includes('ECONNREFUSED')) {
-      onError(new Error('网络连接失败，请检查网络后重试'));
-    } else {
-      onError(new Error(msg));
-    }
+    if (result.usage) options?.onUsage?.(result.usage);
+    if (!result.text.trim()) { failed(new Error('模型未返回文字，请检查模型是否可用后重试')); return; }
+    done(result.text);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    const code = error && typeof error === 'object' && 'statusCode' in error ? error.statusCode : undefined;
+    const prefix = typeof code === 'number' ? code + ' ' : '';
+    const detail = /fetch failed|ENOTFOUND|ECONNREFUSED/.test(message) ? '网络连接失败，请检查网络后重试' : message;
+    failed(new Error(prefix + detail));
   }
 }
 

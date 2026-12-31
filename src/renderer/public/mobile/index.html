@@ -105,6 +105,9 @@
     happyTimer = null;
     reacting = false;
   }
+  function frameDelay(a, index) {
+    return Array.isArray(a.frameMs) ? (a.frameMs[index] || 125) : (a.frameMs || 125);
+  }
   /** 循环播放帧动画（单图资产按超长间隔循环，等效静止） */
   function playLoop(a) {
     stopAnim();
@@ -112,8 +115,9 @@
     let i = 0;
     const tick = () => {
       imgEl.src = assetUrl(a.frames[i]);
+      const shownIndex = i;
       i = (i + 1) % a.frames.length;
-      animTimer = setTimeout(tick, a.frameMs || 125);
+      animTimer = setTimeout(tick, frameDelay(a, shownIndex));
     };
     tick();
   }
@@ -129,8 +133,8 @@
         return;
       }
       imgEl.src = assetUrl(a.frames[i]);
-      i++;
-      animTimer = setTimeout(tick, a.frameMs || 125);
+      const shownIndex = i++;
+      animTimer = setTimeout(tick, frameDelay(a, shownIndex));
     };
     tick();
   }

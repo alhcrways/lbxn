@@ -1,8 +1,11 @@
 // 桌面陪伴主界面：桌宠舞台
 // 职责：点击/拖拽手势识别、形象与气泡展示、情绪指示、场景背景、右键菜单、聊天输入
 import { useRef, useCallback, useEffect, useState } from 'react';
-import type { Emotion, SceneId, CostumeId, AccessoryId, PoseAsset } from '../../shared/types';
-import { RELEASE_FEATURES } from '../../shared/releaseFeatures';
+import type { Emotion, SceneId, CostumeId, AccessoryId, PoseAsset, ScheduledReminderItem } from '../../shared/types';
+
+import type { SpeakingCard } from '../../shared/speakingPractice';
+import { formatPetTimer, type PetTimerState } from '../../shared/petTimer';
+
 import Character, { type Pose } from './Character';
 import styles from './PetStage.module.css';
 import { hitsCharacter } from '../data/characterHitTest';
@@ -14,11 +17,22 @@ export interface Bubble {
   kind: 'speech' | 'angry';
 }
 
+export type PetTimerSample = PetTimerState & { sampledAt: number };
+
 interface Props {
   pose: Pose;
   poseRun?: number;
   bubble: Bubble | null;
   breakReminderActive?: boolean;
+  onSnoozeBreakReminder?: () => void;
+  scheduledReminders?: ScheduledReminderItem[];
+  
+  
+  speakingCards?: SpeakingCard[];
+  onRecommendSpeakingCourse: (key: string) => void;
+  onCompleteScheduledReminder: (id: string) => void;
+  
+  
   emotion: Emotion;
   scene: SceneId;
   costume: CostumeId;
@@ -30,8 +44,7 @@ interface Props {
   onNavigate: (page: 'growth' | 'diary') => void;
   /** 聊天输入框是否展开（由 App.tsx 控制，右键菜单也能触发） */
   chatOpen: boolean;
-  /** 聊天输入框展开/收起通知（用于窗口尺寸管理） */
-  onChatOpenChange: (open: boolean) => void;
+  petTimer?: PetTimerSample;
 }
 
 const POSE_ANIM: Partial<Record<Pose, string>> = {
@@ -47,6 +60,11 @@ export default function PetStage({
   poseRun = 0,
   bubble,
   breakReminderActive = false,
+  onSnoozeBreakReminder,
+  scheduledReminders = [],
+  speakingCards = [],
+  onRecommendSpeakingCourse,
+  onCompleteScheduledReminder,
   emotion,
   scene,
   costume,
@@ -56,19 +74,14 @@ export default function PetStage({
   onDragPose,
   onNavigate,
   chatOpen,
-  onChatOpenChange,
+  petTimer,
 }: Props) {
-  const openChat = useCallback(() => {
-    onChatOpenChange(true);
-  }, [onChatOpenChange]);
-
   /** 阻止事件冒泡到 stage 的拖拽逻辑 */
   const stopStage = useCallback((e: React.PointerEvent) => {
     e.stopPropagation();
   }, []);
 
   const stageRef = useRef<HTMLDivElement>(null);
-  const chatButtonRef = useRef<HTMLButtonElement>(null);
   const characterRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{
     /** 按下时鼠标在窗口内的位置（用于区分点击与拖动） */
@@ -178,18 +191,15 @@ export default function PetStage({
 
   useEffect(() => {
     let lastIgnore: boolean | undefined;
-    let lastCharacterHover = -Infinity;
     let chatVisible = false;
     const off = window.petAPI.onCursorPosition(({ x, y }) => {
       const character = !!characterRef.current && hitsCharacter(characterRef.current, x, y);
-      const now = performance.now();
-      if (character) lastCharacterHover = now;
-      const button = chatButtonRef.current?.getBoundingClientRect();
-      const overChat = chatVisible && !!button && x >= button.left && x <= button.right && y >= button.top && y <= button.bottom;
       const body = characterRef.current?.getBoundingClientRect();
       const nearby = !!body && x >= body.left - 20 && x <= body.right + 38 && y >= body.top - 20 && y <= body.bottom + 20;
-      // 只在真实人物像素或已显示的聊天按钮上显示；短暂宽限方便跨过两者之间的间隙。
-      chatVisible = !dragRef.current && (character || overChat || (nearby && now - lastCharacterHover < 250));
+      // Proximity uses the stable character frame, so transparent padding and
+      // changing animation frames do not hide the route to the chat button.
+      // Native click-through below still uses actual painted pixels.
+      chatVisible = !dragRef.current && (nearby || character);
       if (stageRef.current) stageRef.current.dataset.characterHover = String(chatVisible);
       const element = document.elementFromPoint(x, y);
       const control = element?.closest('button, a, input, textarea, select, [role="button"], [data-pet-interactive]');
@@ -210,6 +220,7 @@ export default function PetStage({
       className={`${styles.stage} ${sceneClass(scene)}`}
       ref={stageRef}
       data-pet-stage
+      data-timer-active={!!petTimer && petTimer.status !== 'idle'}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
@@ -253,35 +264,69 @@ export default function PetStage({
       )}
 
       {breakReminderActive && (
-        <div className={styles.breakReminder} role="status" data-break-reminder title="放松一下眼睛吧～ 双击小新结束本次提醒">
-          放松一下眼睛～ · 双击结束
+        <div className={styles.breakReminder} role="status" data-break-reminder data-pet-interactive
+          title="双击小新结束本次提醒" onPointerDown={stopStage}>
+          <span>放松一下眼睛～</span>
+          {onSnoozeBreakReminder && <button type="button" title="再使用 10 分钟后提醒"
+            onPointerDown={event => {
+              event.stopPropagation();
+              event.currentTarget.setPointerCapture(event.pointerId);
+              window.petAPI.setPetPointerHeld(true);
+            }}
+            onPointerUp={event => { event.stopPropagation(); window.petAPI.setPetPointerHeld(false); }}
+            onLostPointerCapture={() => window.petAPI.setPetPointerHeld(false)}
+            onClick={onSnoozeBreakReminder}>稍后</button>}
         </div>
       )}
 
-      {/* 聊天图标（收起态） */}
-      {RELEASE_FEATURES.chatHover && (
-        <button
-          ref={chatButtonRef}
-          className={styles.chatIcon}
-          onPointerDown={stopStage}
-          onClick={openChat}
-          title="和小新聊天"
-          aria-label="和小新聊天"
-          aria-expanded={chatOpen}
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5Z" />
-            <path d="M8 11h8" />
-          </svg>
-        </button>
-      )}
+      
 
+      {/* 聊天图标（收起态） */}
+      
       {/* 桌宠本体（拖拽热区） */}
+      {petTimer && petTimer.status !== 'idle' && <PetTimerDisplay state={petTimer} />}
       <div className={styles.petAnchor}>
-        <div ref={characterRef} className={`${styles.petWrap} ${poseAnim}`}>
+        <div ref={characterRef} data-pet-character data-pose={pose} className={`${styles.petWrap} ${poseAnim}`}>
           <Character key={`${pose}-${poseRun}`} pose={pose} costume={costume} accessory={accessory} poseAsset={poseAsset} />
         </div>
       </div>
+    </div>
+  );
+}
+
+
+
+function PetTimerDisplay({ state }: { state: PetTimerSample }) {
+  const currentElapsed = () => state.elapsedMs + (state.status === 'running' ? Math.max(0, performance.now() - state.sampledAt) : 0);
+  const [elapsed, setElapsed] = useState(currentElapsed);
+  useEffect(() => {
+    setElapsed(currentElapsed());
+    if (state.status !== 'running') return;
+    const interval = window.setInterval(() => setElapsed(currentElapsed()), 200);
+    return () => window.clearInterval(interval);
+  }, [state]);
+  const paused = state.status === 'paused';
+  const toggleLabel = paused ? '继续计时' : '暂停计时';
+  return (
+    <div className={styles.petTimer} role="group" aria-label="计时控制">
+      <span className={styles.timerReadout} role="timer" aria-label={paused ? '计时已暂停' : '正在计时'}>
+        <span>{formatPetTimer(elapsed)}</span>{paused && <small>已暂停</small>}
+      </span>
+      <span className={styles.timerActions}>
+        <button type="button" className={styles.timerButton} aria-label={toggleLabel} title={toggleLabel}
+          onPointerDown={event => event.stopPropagation()}
+          onClick={() => { void window.petAPI.togglePetTimer().catch(() => {}); }}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            {paused ? <path d="M9 5l11 7-11 7z" fill="currentColor" stroke="none" />
+              : <path d="M9 5v14m6-14v14" strokeWidth="2.8" />}
+          </svg>
+        </button>
+        <button type="button" className={styles.timerButton} aria-label="重置计时器" title="重置计时器"
+          onPointerDown={event => event.stopPropagation()}
+          onClick={() => { void window.petAPI.resetPetTimer().catch(() => {}); }}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v6h6M5 10a8 8 0 1 1 1 8" /></svg>
+        </button>
+      </span>
     </div>
   );
 }

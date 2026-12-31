@@ -278,6 +278,57 @@
 
 
 /* ============ 桌宠与姿态动画 ============ */
+.petTimer {
+  position: absolute;
+  bottom: 160px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border: 1px solid #947253;
+  border-radius: 9px;
+  background: #fffdf3;
+  color: #594332;
+  font: 600 13px/19px 'Microsoft YaHei UI', sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 7;
+}
+.timerReadout, .timerActions { display: flex; align-items: center; gap: 5px; }
+.timerActions { gap: 2px; padding-left: 4px; border-left: 1px solid #94725355; }
+.petTimer small { font-size: 10px; font-weight: 400; }
+.timerButton {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 3px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #594332;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.timerButton:hover { background: #f8d56b; }
+.timerButton:active { background: #efc35d; }
+.timerButton:focus-visible { outline: 2px solid #345f72; outline-offset: 1px; }
+.timerButton svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.stage[data-timer-active="true"] .bubble { bottom: 195px; }
+.stage[data-timer-active="true"] .breakReminder { bottom: 190px; }
+.stage[data-timer-active="true"] .scheduledReminders { bottom: 222px; }
+
 .petAnchor {
   position: absolute;
   left: 50%;
@@ -384,7 +435,10 @@
   transform: translateX(-50%);
   width: max-content;
   max-width: calc(100% - 12px);
-  padding: 4px 9px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 5px;
   border: 1px solid #947253;
   border-radius: 6px;
   background: #fffdf3ed;
@@ -395,7 +449,145 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  pointer-events: none;
+  pointer-events: auto;
   z-index: 7;
 }
+.breakReminder button {
+  border: 1px solid #947253;
+  border-radius: 4px;
+  background: #f4dfaa;
+  color: #594332;
+  font: inherit;
+  line-height: 16px;
+  padding: 0 3px;
+  cursor: pointer;
+}
+.breakReminder button:hover { background: #ebd18a; }
 @media (max-height: 220px) { .breakReminder { top: 6px; bottom: auto; font-size: 10px; padding: 3px 6px; } }
+
+.scheduledReminders {
+  position: absolute;
+  bottom: 202px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(260px, calc(100% - 12px));
+  max-height: calc(100% - 209px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  --shiro-scrollbar-size: 28px;
+  --shiro-scrollbar-inset: 6px;
+  display: grid;
+  gap: 5px;
+  padding: 2px;
+  z-index: 8;
+}
+
+.scheduledReminder {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+  padding: 3px 4px 3px 8px;
+  border: 1px solid #947253;
+  border-radius: 8px;
+  background: #fffdf3;
+  color: #594332;
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.scheduledReminder button {
+  flex: none;
+  width: 25px;
+  height: 25px;
+  padding: 0;
+  border: 1px solid #819467;
+  border-radius: 6px;
+  color: #344d2d;
+  background: #e5edcf;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.scheduledReminder button:hover { background: #d7e6b9; }
+
+.contextSuggestion {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 9px 9px 9px 11px;
+  border: 1px solid #947253;
+  border-radius: 12px;
+  background: #fff9e9;
+  color: #594332;
+  box-shadow: 0 2px 5px #59433226;
+  text-align: left;
+}
+
+.contextSuggestionText {
+  display: grid;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.contextSuggestionText strong { color: #765332; font-size: 12px; }
+.contextSuggestionText small { font-weight: 400; }
+.contextFeedback { display: flex; justify-content: flex-end; gap: 6px; }
+.contextFeedback button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 30px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: #79634f;
+  cursor: pointer;
+}
+.contextFeedback svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.contextFeedback button:hover, .contextFeedback button:focus-visible {
+  background: #e5edcf;
+  border-color: #819467;
+  color: #344d2d;
+}
+.contextFeedback .contextFeedbackNegative:hover, .contextFeedback .contextFeedbackNegative:focus-visible {
+  background: #fff0e7;
+  border-color: #b58a74;
+  color: #854d39;
+}
+.contextFeedback button:disabled { opacity: .6; cursor: wait; }
+
+.speakingReminder { flex-direction: column; align-items: stretch; gap: 4px; }
+.speakingReminderTitle { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.speakingReminder small { display: block; color: #79634f; font-size: 10px; }
+.speakingReminder button { align-self: flex-start; width: auto; padding: 0 7px; white-space: nowrap; }
+
+.codexResult { gap: 5px; }
+.codexResultText { flex: 1; min-width: 0; }
+.codexResultText small { display: block; color: #79634f; font-size: 10px; }
+.codexResultText span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.codexResult button { width: auto; padding: 0 5px; white-space: nowrap; }
+.codexResult .codexDismiss { background: transparent; border-color: transparent; color: #79634f; }
+.codexResult .codexDismiss:hover { background: #f2e9d7; }
+
+@media (max-height: 248px) {
+  .scheduledReminders { top: 6px; bottom: auto; max-height: 42%; }
+}

@@ -1,16 +1,19 @@
 // 应用总控：数据加载/持久化、情绪感知引擎、手势分发、零食奖励、页面切换
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Emotion, GrowthData, LogEntry, OutfitData, PetState, TrayCommand, CostumeId, CostumeAssets, PoseAsset, WalkingState } from '../shared/types';
-import PetStage, { type Bubble, type Gesture } from './components/PetStage';
+import PetStage, { type Bubble, type Gesture, type PetTimerSample } from './components/PetStage';
 import GrowthOverlay from './components/GrowthOverlay';
 import ToastHub, { type ToastItem } from './components/Toast';
 import type { Pose } from './components/Character';
-import { ACTIVITY_POSES, type WindowActivityState } from '../shared/windowActivity';
 import { QUOTE_GROUPS, EMOTION_LOG_TEXT } from './data/quotes';
 import { SNACKS, levelForXp, SNACK_REWARD_INTERVAL, LEVELS } from './data/config';
 import { PET_SIZE, EXPANDED_SIZE } from './data/windowSizes';
 import styles from './App.module.css';
 import { MinimumReplyGate } from './data/minimumReplyGate';
+import { ACTIVITY_POSES, type WindowActivityState } from '../shared/windowActivity';
+
+import type { PetTimerState } from '../shared/petTimer';
+
 
 type Mode = 'pet' | 'growth' | 'diary';
 
@@ -52,13 +55,6 @@ function basePose(_emotion: Emotion): Pose {
 }
 
 export default function App() {
-  const [windowActivity, setWindowActivity] = useState<WindowActivityState>({ enabled: false, supported: false, available: false, activity: 'default' });
-  useEffect(() => {
-    let active = true, received = false;
-    const off = window.petAPI.onWindowActivity(state => { received = true; setWindowActivity(state); });
-    void window.petAPI.getWindowActivity().then(state => { if (active && !received && state) setWindowActivity(state); });
-    return () => { active = false; off(); };
-  }, []);
   const [ready, setReady] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [mode, setMode] = useState<Mode>('pet');
@@ -75,7 +71,31 @@ export default function App() {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [celebrationLevel, setCelebrationLevel] = useState<number | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [petTimer, setPetTimer] = useState<PetTimerSample>({ status: 'idle', elapsedMs: 0, sampledAt: 0 });
+  useEffect(() => {
+    let active = true, received = false;
+    const sample = (state: PetTimerState) => setPetTimer({ ...state, sampledAt: performance.now() });
+    const off = window.petAPI.onPetTimer(state => { received = true; sample(state); });
+    void window.petAPI.getPetTimer().then(state => {
+      if (active && !received && state) sample(state);
+    }).catch(() => {});
+    return () => { active = false; off(); };
+  }, []);
+  const [windowActivity, setWindowActivity] = useState<WindowActivityState>({ enabled: false, supported: false, available: false, activity: 'default' });
+  useEffect(() => {
+    let active = true, received = false;
+    const off = window.petAPI.onWindowActivity(state => { received = true; setWindowActivity(state); });
+    void window.petAPI.getWindowActivity().then(state => {
+      if (active && !received && state) setWindowActivity(state);
+    }).catch(() => { /* 识别不可用时继续日常待机。 */ });
+    return () => { active = false; off(); };
+  }, []);
   const [walking, setWalking] = useState<WalkingState>({ enabled: true, walking: false, direction: 'left', reminderActive: false, intervalMinutes: 60, nextReminderAt: null });
+  
+  
+  const hasDesktopReminders = (walking.scheduledReminders?.length ?? 0) > 0 || (walking.speakingCards?.length ?? 0) > 0;
+  
+  
   useEffect(() => {
     let received = false;
     const off = window.petAPI.onWalkingState(state => { received = true; setWalking(state); });
@@ -123,8 +143,9 @@ export default function App() {
   /** 统一封装输入框开关：同步 state 与 ref */
   const chatOpenRequest = useRef(0);
   const changeChatOpen = useCallback(async (open: boolean) => {
+    if (open) { await window.petAPI.openQuickChat(); return; }
     const request = ++chatOpenRequest.current;
-    const result = await window.petAPI.setChatWindowOpen(open);
+    const result = await window.petAPI.setChatWindowOpen(false);
     if (request !== chatOpenRequest.current) return;
     chatOpenRef.current = result.open;
     setChatOpen(result.open);
@@ -152,6 +173,26 @@ export default function App() {
   const dismissToast = useCallback((id: number) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
+
+  const completeScheduledReminder = useCallback(async (id: string) => {
+    try {
+      const result = await window.petAPI.completeScheduledReminder(id);
+      if (!result.ok) toast(result.error || '提醒状态保存失败，请重试。');
+    } catch {
+      toast('提醒状态保存失败，请重试。');
+    }
+  }, [toast]);
+
+  
+
+  
+
+  const recommendSpeakingCourse = useCallback(async (key: string) => {
+    try {
+      const result = await window.petAPI.recommendSpeakingCourse(key);
+      if (!result.ok) toast(result.error || '课程推荐窗口未能打开。');
+    } catch { toast('口语练习操作失败。'); }
+  }, [toast]);
 
   // ---------- 数据加载 ----------
   const loadAll = useCallback(async () => {
@@ -410,16 +451,19 @@ export default function App() {
       void window.petAPI.openOverlay();
     } else if (prevModeRef.current !== 'pet') {
       // 刚从浮层返回：精确还原桌宠位置
-      void window.petAPI.closeOverlay();
+      const expanded = !!bubble || toasts.length > 0 || walking.reminderActive || hasDesktopReminders || petTimer.status !== 'idle';
+      void window.petAPI.closeOverlay().then(() => {
+        if (expanded) void window.petAPI.setWindowSize(EXPANDED_SIZE.width, EXPANDED_SIZE.height);
+      });
     } else {
-      const expanded = !!bubble || toasts.length > 0 || walking.reminderActive;
+      const expanded = !!bubble || toasts.length > 0 || walking.reminderActive || hasDesktopReminders || petTimer.status !== 'idle';
       void window.petAPI.setWindowSize(
         expanded ? EXPANDED_SIZE.width : PET_SIZE.width,
         expanded ? EXPANDED_SIZE.height : PET_SIZE.height,
       );
     }
     prevModeRef.current = mode;
-  }, [mode, bubble, toasts.length, dragging, walking.reminderActive]);
+  }, [mode, bubble, toasts.length, dragging, walking.reminderActive, hasDesktopReminders, petTimer.status]);
 
   // ---------- 手势处理 ----------
   const handleGesture = useCallback(
@@ -552,7 +596,7 @@ export default function App() {
     [toast],
   );
 
-  const canWalk = ready && mode === 'pet' && pose === 'idle' && !dragging && !chatOpen && !chatLoading && !bubble
+  const canWalk = ready && mode === 'pet' && pose === 'idle' && !dragging && !chatOpen && !chatLoading && (!bubble || walking.reminderActive)
     && !!costumeAssets?.poses['walk-left'] && !!costumeAssets?.poses['walk-right'];
   useEffect(() => {
     window.petAPI.setWalkingReady(canWalk);
@@ -563,40 +607,20 @@ export default function App() {
     return <div className={styles.boot}>…</div>;
   }
 
-  // 眨眼是固定待机；未提供眨眼素材的服装继续使用自己的站姿。
+  // 窗口姿态只覆盖待机；拖拽桌宠时也保留当前窗口联动姿态。
+  const activityPose = windowActivity.enabled && windowActivity.available && windowActivity.activity !== 'default'
+    ? ACTIVITY_POSES[windowActivity.activity] : 'idle';
   const displayPose: Pose = walking.reminderActive && costumeAssets?.poses[`walk-${walking.direction}`]
     ? `walk-${walking.direction}`
-    : chatLoading && costumeAssets?.poses.thinking ? 'thinking' : pose === 'idle' && windowActivity.enabled && windowActivity.available && windowActivity.activity !== 'default'
-      ? ACTIVITY_POSES[windowActivity.activity] : pose;
+    : chatLoading && costumeAssets?.poses.thinking ? 'thinking' : pose === 'idle' && !chatLoading ? activityPose : pose;
   const poseAsset: PoseAsset | undefined = displayPose === 'idle'
     ? costumeAssets?.poses.blink ?? costumeAssets?.poses.idle
     : displayPose === 'shy' && costume === 'default'
       ? { kind: 'image', src: 'character/default/shy.png' }
     : costumeAssets?.poses[displayPose];
-
   return (
     <div className={styles.app}>
-      {mode === 'pet' && growth && outfit && (
-        <PetStage
-          pose={displayPose}
-          poseRun={poseRun}
-          bubble={bubble}
-          breakReminderActive={walking.reminderActive}
-          emotion={emotion}
-          scene={outfit.scene}
-          costume={outfit.costume}
-          accessory={outfit.accessory}
-          poseAsset={poseAsset}
-          onGesture={handleGesture}
-          onDragPose={(dragging) => {
-            setDragging(dragging);
-            // 拖拽时不切换姿态，保持默认 idle 形象
-          }}
-          onNavigate={(p) => setMode(p)}
-          chatOpen={chatOpen}
-          onChatOpenChange={changeChatOpen}
-        />
-      )}
+      
 
       {mode === 'growth' && growth && outfit && (
         <GrowthOverlay
@@ -609,6 +633,8 @@ export default function App() {
           onCelebrationDone={() => setCelebrationLevel(null)}
         />
       )}
+
+      
 
       <ToastHub toasts={toasts} onDismiss={dismissToast} />
     </div>

@@ -5,7 +5,10 @@
 import { app } from 'electron';
 import { readFileSync, writeFileSync, mkdirSync, existsSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
-import type { LogEntry, GrowthData, OutfitData, PetState, StoreKey, ChatMessage, LlmConfig, StickyNote, KnowledgePage, ServerAuth } from '../shared/types';
+import type { LogEntry, GrowthData, OutfitData, PetState, StoreKey, ChatMessage, LlmConfig, StickyNote, KnowledgePage, ServerAuth, ScheduledReminder, RecurringReminder } from '../shared/types';
+import { DEFAULT_WEATHER_MONITOR, type WeatherMonitorConfig } from '../shared/weatherMonitor';
+import { speakingText, type SpeakingPracticeState } from './speakingPractice';
+import type { SpeakingMaterial } from '../shared/speakingPractice';
 
 export type { StoreKey };
 
@@ -19,6 +22,10 @@ interface Stores {
   notes: StickyNote[];
   knowledge: KnowledgePage[];
   serverAuth: ServerAuth;
+  reminders: ScheduledReminder[];
+  recurringReminders: RecurringReminder[];
+  speakingPractice: SpeakingPracticeState;
+  weatherMonitor: WeatherMonitorConfig;
 }
 
 const now = () => Date.now();
@@ -49,6 +56,10 @@ const defaults = (): Stores => ({
   notes: [],
   knowledge: [],
   serverAuth: { token: '' },
+  reminders: [],
+  recurringReminders: [],
+  speakingPractice: { sessions: [], completed: [], hard: [] },
+  weatherMonitor: { ...DEFAULT_WEATHER_MONITOR },
 });
 
 let stores: Stores | null = null;
@@ -81,10 +92,16 @@ export function initStores() {
         const parsed = JSON.parse(readFileSync(filePath(key), 'utf-8'));
         // 数组类型（log / chat / notes）必须保持数组：对象 spread 会把 [] 变成 {}，
         // 导致后续 .slice/.push 抛 TypeError
-        const isArrKey = key === 'log' || key === 'chat' || key === 'notes' || key === 'knowledge';
-        target[key] = isArrKey
-          ? (Array.isArray(parsed) ? parsed : fallback)
-          : { ...(fallback as object), ...parsed };
+        const isArrKey = Array.isArray(fallback);
+        if (isArrKey) {
+          const loaded = Array.isArray(parsed) ? parsed : fallback;
+          target[key] = key === 'knowledge'
+            ? (loaded as unknown[]).map(item => {
+              const page = item as Partial<KnowledgePage>;
+              return { ...page, color: page.color === 'green' || page.color === 'pink' ? page.color : 'yellow' };
+            })
+            : loaded;
+        } else target[key] = { ...(fallback as object), ...parsed };
       } else {
         target[key] = fallback;
       }
@@ -101,8 +118,8 @@ export function initStores() {
 function persist(key: StoreKey): { ok: boolean; error?: string } {
   try {
     const path = filePath(key);
-    if (key === 'notes' || key === 'knowledge') {
-      // Replace complete JSON only after writing succeeds; avoid a truncated note file.
+    if (key === 'notes' || key === 'knowledge' || key === 'reminders' || key === 'recurringReminders' || key === 'speakingPractice' || key === 'weatherMonitor') {
+      // Replace complete JSON only after writing succeeds.
       writeFileSync(`${path}.tmp`, JSON.stringify(bag()[key], null, 2), 'utf-8');
       renameSync(`${path}.tmp`, path);
     } else writeFileSync(path, JSON.stringify(bag()[key], null, 2), 'utf-8');
@@ -117,9 +134,17 @@ export function getData(key: StoreKey) {
 }
 
 export function setData(key: StoreKey, value: unknown) {
-  bag()[key] = value;
-  return persist(key);
+  const data = bag();
+  const previous = data[key];
+  data[key] = value;
+  const result = persist(key);
+  if (!result.ok && (key === 'reminders' || key === 'recurringReminders' || key === 'speakingPractice' || key === 'weatherMonitor')) data[key] = previous;
+  return result;
 }
+
+
+
+
 
 /** 追加互动日记（读-改-写在主进程内完成，避免竞态） */
 export function appendLog(entry: Omit<LogEntry, 'id' | 'ts'> & { id?: string; ts?: number }) {
@@ -144,12 +169,11 @@ export function updateLogNote(id: string, note: string) {
   return persist('log');
 }
 
-/** 追加聊天消息到历史记录（最多保留最近 100 条） */
+/** 追加聊天消息；历史由聊天窗口分页展示，不再静默丢弃旧消息。 */
 export function appendChatMessage(msg: Omit<ChatMessage, 'ts'> & { ts?: number }) {
   const full: ChatMessage = { ...msg, ts: msg.ts ?? now() };
   const s = S();
   s.chat.push(full);
-  if (s.chat.length > 100) s.chat = s.chat.slice(-100);
   const r = persist('chat');
   return { result: full, ...r };
 }
@@ -195,29 +219,113 @@ export function deleteNote(id: string) {
   return result;
 }
 
-/** 创建并保存知识页。 */
-export function appendKnowledgePage(page: Omit<KnowledgePage, 'id' | 'createdAt' | 'updatedAt'>) {
+/** 创建一页知识仓库内容，长期资料与便利贴分开保存。 */
+export function appendKnowledgePage(page: Omit<KnowledgePage, 'id' | 'createdAt' | 'updatedAt'> & { id?: string; createdAt?: number; updatedAt?: number }) {
   const s = S();
-  if (s.knowledge.length >= 200) return { ok: false, result: null, error: '知识仓库最多保存 200 页，请先删除不需要的内容。' };
-  const full: KnowledgePage = { ...page, id: uid(), createdAt: now(), updatedAt: now() };
+  if (s.knowledge.filter(item => !item.topicSourceIds).length >= 200) return { ok: false, result: null, error: '知识仓库最多保存 200 条原始收藏，请先删除不需要的内容。' };
+  const full: KnowledgePage = {
+    id: page.id ?? uid(),
+    title: page.title,
+    content: page.content,
+    contentHtml: page.contentHtml,
+    color: page.color,
+    pinned: page.pinned,
+    bounds: page.bounds,
+    sourceUrl: page.sourceUrl,
+    createdAt: page.createdAt ?? now(),
+    updatedAt: page.updatedAt ?? now(),
+  };
   s.knowledge.push(full);
-  const result = persist('knowledge');
-  if (!result.ok) s.knowledge = s.knowledge.filter(item => item.id !== full.id);
-  return { result: full, ...result };
+  const r = persist('knowledge');
+  if (!r.ok) s.knowledge = s.knowledge.filter(item => item.id !== full.id);
+  return { result: full, ...r };
 }
+
 export function updateKnowledgePage(id: string, patch: Partial<Pick<KnowledgePage, 'title' | 'content' | 'contentHtml' | 'color' | 'pinned' | 'bounds'>>) {
-  const s = S(), index = s.knowledge.findIndex(item => item.id === id);
-  if (index < 0) return { ok: false, error: '找不到这页知识内容。' };
-  const previous = s.knowledge[index];
-  s.knowledge[index] = { ...previous, ...patch, updatedAt: now() };
+  const s = S();
+  const page = s.knowledge.find(item => item.id === id);
+  if (!page) return { ok: false, error: '找不到这页知识内容。' };
+  const previous = { ...page };
+  Object.assign(page, patch, { content: page.topicSourceIds ? previous.content : patch.content ?? previous.content, updatedAt: now() });
   const result = persist('knowledge');
-  if (!result.ok) s.knowledge[index] = previous;
+  if (!result.ok) s.knowledge[s.knowledge.findIndex(item => item.id === id)] = previous;
   return result;
 }
+
+/** 删除知识页。 */
 export function deleteKnowledgePage(id: string) {
-  const s = S(), previous = s.knowledge;
-  s.knowledge = previous.filter(item => item.id !== id);
+  const s = S();
+  const previous = s.knowledge;
+  const removedIds = [id];
+  s.knowledge = previous.flatMap(item => {
+    if (item.id === id) return [];
+    if (!item.topicSourceIds?.includes(id)) return [item];
+    const topicSourceIds = item.topicSourceIds.filter(sourceId => sourceId !== id);
+    if (topicSourceIds.length) return [{ ...item, topicSourceIds }];
+    removedIds.push(item.id);
+    return [];
+  });
   const result = persist('knowledge');
   if (!result.ok) s.knowledge = previous;
+  return { ...result, removedIds: result.ok ? removedIds : [] };
+}
+
+export function getKnowledgeTopicSources(page: KnowledgePage) {
+  const pages = S().knowledge;
+  return (page.topicSourceIds ?? []).flatMap(id => {
+    const source = pages.find(item => item.id === id && !item.topicSourceIds);
+    return source ? [source] : [];
+  });
+}
+
+export function saveSpeakingMaterial(material: SpeakingMaterial) {
+  const store = S();
+  const before = store.knowledge;
+  const existing = before.find(page => !page.topicSourceIds && (page.speakingMaterial?.id === material.id || page.id === material.knowledgeId));
+  const topic = before.find(page => page.topicSourceIds && (page.id === 'speaking-english-topic' || page.title === '英语口语'));
+  if (existing) return { ok: true };
+  if (before.filter(page => !page.topicSourceIds).length >= 200) return { ok: false, error: '知识仓库已满。' };
+  const time = now();
+  const source = {
+    id: uid(), title: material.title, content: speakingText(material), color: 'yellow' as const,
+    pinned: false, createdAt: time, updatedAt: time, speakingMaterial: { ...material, knowledgeId: undefined },
+  };
+  const folder: KnowledgePage = topic ? { ...topic, updatedAt: time, topicSourceIds: [...(topic.topicSourceIds ?? []), source.id] }
+    : { id: 'speaking-english-topic', title: '英语口语', content: '', color: 'green', pinned: false, createdAt: time, updatedAt: time, topicSourceIds: [source.id] };
+  store.knowledge = [...before.filter(page => page.id !== folder.id), source, folder];
+  const result = persist('knowledge');
+  if (!result.ok) store.knowledge = before;
   return result;
+}
+
+/** 将上一版“小新记事”产生的阅读记录迁移到独立知识仓库。 */
+export function migrateLegacyReadingNotes() {
+  const s = S();
+  const legacy = s.notes.filter(note => note.content.trimStart().startsWith('【阅读记录】'));
+  if (!legacy.length) return { migrated: 0, ok: true };
+  const capacity = 200 - s.knowledge.filter(page => !page.topicSourceIds).length;
+  if (capacity < legacy.length) return { migrated: 0, ok: false, error: '知识仓库空间不足，暂未迁移旧阅读记录。' };
+  const previousNotes = s.notes;
+  const previousKnowledge = s.knowledge;
+  s.knowledge = [...s.knowledge, ...legacy.map(note => ({
+    id: note.id,
+    title: '阅读记录',
+    content: note.content.replace(/^\s*【阅读记录】\s*\n?/, ''),
+    color: note.color,
+    pinned: note.pinned,
+    bounds: note.bounds,
+    createdAt: note.createdAt,
+    updatedAt: note.updatedAt,
+  }))];
+  s.notes = s.notes.filter(note => !legacy.includes(note));
+  const notesResult = persist('notes');
+  const knowledgeResult = persist('knowledge');
+  if (!notesResult.ok || !knowledgeResult.ok) {
+    s.notes = previousNotes;
+    s.knowledge = previousKnowledge;
+    persist('notes');
+    persist('knowledge');
+    return { migrated: 0, ok: false, error: '旧阅读记录迁移失败，原数据已保留。' };
+  }
+  return { migrated: legacy.length, ok: true };
 }

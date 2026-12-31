@@ -33,7 +33,13 @@ export function hitsCharacter(root: HTMLElement, clientX: number, clientY: numbe
     if (!(shape instanceof SVGGeometryElement)) continue;
     const matrix = shape.getScreenCTM();
     if (!matrix) continue;
-    const point = new DOMPoint(clientX, clientY).matrixTransform(matrix.inverse());
+    // Electron 33's Chromium requires an SVGPoint here; DOMPoint works in
+    // newer browsers but throws in the shipped app and aborts cursor updates.
+    const screenPoint = shape.ownerSVGElement?.createSVGPoint();
+    if (!screenPoint) continue;
+    screenPoint.x = clientX;
+    screenPoint.y = clientY;
+    const point = screenPoint.matrixTransform(matrix.inverse());
     const style = getComputedStyle(shape);
     if (style.visibility === 'hidden' || style.display === 'none') continue;
     if ((style.fill !== 'none' && shape.isPointInFill(point)) ||

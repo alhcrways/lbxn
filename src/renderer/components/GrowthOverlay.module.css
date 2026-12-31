@@ -64,15 +64,6 @@
   padding: var(--pad);
 }
 
-.body::-webkit-scrollbar {
-  width: 6px;
-}
-
-.body::-webkit-scrollbar-thumb {
-  background: var(--divider);
-  border-radius: 3px;
-}
-
 /* ===== 喂食 ===== */
 .levelCard {
   background: var(--bg-layer);

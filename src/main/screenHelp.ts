@@ -2,11 +2,10 @@ import { BrowserWindow, desktopCapturer, ipcMain, screen, type Display, type Ipc
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { SHINCHAN_PERSONA } from '../shared/persona';
-import { getData } from './store';
-import type { LlmConfig } from '../shared/types';
-const readLlmConfig = () => getData('llmConfig') as LlmConfig;
+import { readLlmConfig } from './credentialStore';
 import { desktopWindows, ensureChromiumRuntimeAssets, htmlDataUrl } from './desktopWindows';
 import { streamChat } from './llm';
+
 import { screenHelpHtml } from './screenHelpView';
 import { screenRegionHtml } from './screenRegionView';
 
@@ -27,6 +26,7 @@ type ScreenHelp = {
   window: BrowserWindow;
   capture: Capture;
   capturing: boolean;
+  trace: { status: string };
   request?: AbortController;
 };
 
@@ -137,11 +137,13 @@ export async function openScreenHelp() {
     panel.window.close();
   }
   opening = true;
+  const trace = ({ status: 'waiting' });
   try {
     const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
     const screenCapture = await captureDisplay(display);
     const capture = screenCapture.frame ? await selectRegion(screenCapture.frame, display) : { error: screenCapture.error };
-    if (!capture) return 'cancelled' as const;
+    if (!capture) { void 0; return 'cancelled' as const; }
+    recordCapture(trace, capture, '截取屏幕预览');
     const area = display.workArea;
     const width = Math.min(1000, area.width);
     const height = Math.min(670, area.height);
@@ -153,7 +155,7 @@ export async function openScreenHelp() {
       frame: false, transparent: true, backgroundColor: '#00000000', alwaysOnTop: true, show: false,
       webPreferences: { preload: join(__dirname, 'screen-help-preload.cjs'), contextIsolation: true, sandbox: true },
     });
-    const current: ScreenHelp = { window, capture, capturing: false };
+    const current: ScreenHelp = { window, capture, trace, capturing: false };
     panel = current;
     window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     window.webContents.on('will-navigate', event => event.preventDefault());
@@ -161,21 +163,29 @@ export async function openScreenHelp() {
     window.on('closed', () => {
       current.request?.abort();
       if (picker?.owner === window && !picker.window.isDestroyed()) picker.window.close();
+      if (trace.status === 'waiting') void 0;
       if (panel === current) panel = undefined;
     });
     window.once('ready-to-show', () => { if (!window.isDestroyed()) window.show(); });
     try {
       await window.loadURL(htmlDataUrl(screenHelpHtml()));
+      if (!window.isDestroyed() && trace.status === 'running') void 0;
       return window.isDestroyed() ? 'cancelled' as const : 'opened' as const;
     } catch (error) {
       if (!window.isDestroyed()) window.close();
       throw error;
     }
   } catch (error) {
+    (() => void 0)();
+    void 0;
     throw error;
   } finally {
     opening = false;
   }
+}
+
+function recordCapture(trace: ScreenHelp['trace'], capture: Capture, label: string) {
+  (() => void 0)();
 }
 
 function ownedPanel(event: IpcMainInvokeEvent) {
@@ -213,6 +223,8 @@ export function registerScreenHelpIpc() {
       const capture = screenCapture.frame ? await selectRegion(screenCapture.frame, display, current.window) : { error: screenCapture.error };
       if (!capture) return null;
       current.capture = capture;
+      recordCapture(current.trace, current.capture, '重新截图');
+      void 0;
       return current.capture;
     } finally {
       current.capturing = false;
@@ -225,7 +237,8 @@ export function registerScreenHelpIpc() {
     if (!current || current.request || current.capturing || !image || typeof question !== 'string') {
       return { ok: false, error: '请先准备一张截图，再提交分析。' };
     }
-    const result = await (async () => {
+    void 0;
+    const result = await (() => Promise.resolve().then(async () => {
       const config = readLlmConfig();
       if (!config.apiKey) return { ok: false, error: '请先在「聊天设置」配置支持图片输入的模型和 API Key。' };
       const request = new AbortController();
@@ -249,7 +262,8 @@ export function registerScreenHelpIpc() {
       } finally {
         current.request = undefined;
       }
-    })();
+    }))();
+    void 0;
     return result;
   });
 }

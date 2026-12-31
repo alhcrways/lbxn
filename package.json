@@ -1,6 +1,6 @@
 {
   "name": "shinchan-pet",
-  "version": "1.0.9",
+  "version": "1.0.10",
   "description": "蜡笔小新桌宠：支持聊天与多便利贴的 Windows 桌面宠物",
   "main": "dist-electron/main.cjs",
   "author": "shinchan-pet",
@@ -8,25 +8,13 @@
   "private": true,
   "scripts": {
     "dev:renderer": "vite",
-    "dev:main": "wait-on http://[::1]:5173/ && npm run build:main && cross-env ELECTRON_START_URL=http://127.0.0.1:5173 node scripts/launch.mjs",
+    "dev:main": "npm run build:main && cross-env ELECTRON_START_URL=http://127.0.0.1:5173 node scripts/launch.mjs",
     "dev": "concurrently -k \"npm:dev:renderer\" \"npm:dev:main\"",
     "build:main": "node esbuild.config.mjs",
     "typecheck": "tsc --noEmit",
-    "build": "cross-env SHINCHAN_PACKAGED=1 npm run build:main && vite build",
-    "start": "npm run build:main && vite build && node scripts/launch.mjs",
-    "dist": "npm run build && electron-builder --win nsis portable",
-    "dist:portable": "npm run build && electron-builder --win portable",
-    "social:build": "esbuild src/social/server-entry.ts --bundle --platform=node --format=cjs --outfile=dist-social/server.cjs",
-    "social:server": "npm run social:build && node dist-social/server.cjs",
-    "test:social": "node scripts/test-social.mjs",
-    "test:social:ui": "npm run build:main && node scripts/check-social-ui.mjs",
-    "start:alice": "cross-env SHINCHAN_PROFILE=alice node scripts/launch.mjs",
-    "start:bob": "cross-env SHINCHAN_PROFILE=bob node scripts/launch.mjs",
-    "test:reminder": "node scripts/check-break-reminder.cjs && node scripts/check-walking.cjs",
-    "test:logging": "node scripts/check-logging.cjs",
-    "test:packaged-menu": "node scripts/check-packaged-menu.mjs",
-    "test:portable": "node scripts/check-portable.cjs",
-    "dist:installer": "npm run build && electron-builder --win nsis"
+    "build": "npm run build:main && vite build",
+    "start": "npm run build && node scripts/launch.mjs",
+    "dist": "npm run build && electron-builder --win nsis portable"
   },
   "devDependencies": {
     "@tabler/icons-react": "^3.24.0",
@@ -58,26 +46,12 @@
       "output": "release"
     },
     "files": [
-      "dist/index.html",
-      "dist/assets/**",
-      "dist/character/**",
-      "dist/mobile/index.html",
-      "dist-electron/main.cjs",
-      "dist-electron/preload.cjs",
-      "dist-electron/screen-help-preload.cjs",
-      "dist-electron/screen-region-preload.cjs",
-      "assets/icon.png",
-      "assets/icon.ico",
-      "assets/note-window.html",
-      "assets/knowledge-window.html",
-      "assets/runtime-backup/resources.pak.bin",
-      "assets/runtime-backup/chrome_100_percent.pak.bin",
-      "assets/runtime-backup/chrome_200_percent.pak.bin",
-      "assets/note-decor/chocobi-pattern.png",
-      "assets/note-decor/chocobi.png",
-      "assets/note-decor/hero-collage.png",
-      "assets/note-decor/robot.png",
-      "assets/note-decor/shiro.png"
+      "dist/**",
+      "dist-electron/*.cjs",
+      "assets/**",
+      "!assets/eating/**",
+      "!assets/walking/**",
+      "!assets/note-mascots.png"
     ],
     "win": {
       "icon": "assets/icon.ico",
@@ -96,7 +70,12 @@
     "portable": {
       "unpackDirName": true,
       "artifactName": "Shinchan-Pet-${version}-Portable.${ext}"
-    },
-    "electronDist": "node_modules/electron/dist"
+    }
+  },
+  "dependencies": {
+    "@ai-sdk/openai-compatible": "2.0.96",
+    "ai": "6.0.346",
+    "qrcode": "1.5.4",
+    "zod": "4.6.7"
   }
 }

@@ -18,14 +18,27 @@
      sleepy.png      困倦
      bored.png       无聊
      curious.png     好奇（首次启动）
+     love.png        爱心像素表情
+     smile.png       微笑像素表情
+     joy.png         开心像素表情
+     sad.png         伤心像素表情
+     confused.png    疑惑像素表情
+     surprised.png   惊讶像素表情
+     encourage.png   鼓励像素表情
+     angry-pixel.png 生气像素表情（保留 angry.png 兼容旧素材）
+     上述 8 个表情为基于脸部参考图制作的透明 4:3 像素贴纸，统一 256x192。
      eat.png         吃东西（喂食时）
      dance.png       跳舞
      drag.png        被拎起（拖拽中）
+     reading.png     文档 / 编程窗口共用：看书 / 写字（也可用 reading/ 动画目录）
+     typing.png      保留的旧姿态素材，当前窗口联动不再使用
+     eat/             视频窗口：吃东西动画（默认复用 random/eat/，含 3 帧咀嚼循环）
      缺失的姿态自动使用内置 SVG 占位形象
 
   2. 帧动画：建 <姿态名>/ 文件夹，内放按文件名排序的 PNG 序列（01.png 02.png ...）
      同名时帧动画优先于单图；任意姿态都可用帧动画（如 dance/01.png dance/02.png）
      文件夹内可放 frame.txt 声明帧间隔毫秒数（纯数字，有效范围 16-2000），
+     也可以按帧填写逗号分隔的时间（如 500,600,1200），让不同帧停留不同时间；
      没有则用默认 125ms（约 8 FPS）
      支持扩展名：png / webp / apng（不用 gif，gif 有黑底问题）
 
@@ -34,7 +47,7 @@
   无互动超过 40 秒后，每 10 分钟从随机池随机换一个动画播放
   示例：
     character/superman/random/fly/01.png 02.png 03.png   → 超人专属飞行动作
-    character/default/random/eat/01.png 02.png
+    character/default/random/eat/01.png 02.png 03.png frame.txt
 
 三、固定时段动画 → timed/ 目录（可选）
   子目录命名：idle-HHMM（HHMM 为 24 小时制时分，仅取「小时」生效）
@@ -55,7 +68,7 @@
   ├── default/
   │   ├── idle.png happy.png fall.png drag.png ...
   │   ├── dance/01.png 02.png frame.txt      （跳舞帧动画）
-  │   ├── random/eat/01.png 02.png           （随机池：吃东西动画）
+  │   ├── random/eat/01.png 02.png 03.png   （随机池：吃东西动画）
   │   └── timed/idle-1200/01.png 02.png      （中午时段动画）
   ├── superman/
   │   ├── idle.png
