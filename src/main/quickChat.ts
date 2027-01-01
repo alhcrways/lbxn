@@ -1,12 +1,9 @@
-import { openNoteEditor, openKnowledgeRepository } from './knowledgeRepository';
-import { openMenuWindow } from './desktopRuntime';
 import { app, BrowserWindow, ipcMain, screen, shell } from 'electron';
 import { join } from 'node:path';
 import { readFileSync, writeFileSync, renameSync } from 'node:fs';
 import { performance } from 'node:perf_hooks';
 import { PetTimer } from '../shared/petTimer';
-import { desktopWindows, htmlDataUrl, setCaptureFriendlyAlwaysOnTop } from './desktopWindows';
-import { quickChatHtml } from './quickChatView';
+import { desktopWindows, setCaptureFriendlyAlwaysOnTop } from './desktopWindows';
 import { quickChatLayout, type ChatOffset } from './quickChatLayout';
 
 let ready = false;
@@ -90,10 +87,7 @@ export function createQuickChat() {
     lastGeometry = '';
   });
   bar.on('blur', () => { if (drag) { drag = undefined; saveOffsets(); } });
-  let avatarBase64 = '';
-  try { avatarBase64 = readFileSync(join(__dirname, '../assets/icon.png'), 'base64'); }
-  catch { /* A missing avatar must not prevent messaging. */ }
-  void bar.loadURL(htmlDataUrl(quickChatHtml(avatarBase64))).then(() => { ready = true; }).catch(error => {
+  void bar.loadFile(join(__dirname, '../assets/quick-chat-window.html')).then(() => { ready = true; }).catch(error => {
     console.error('[quick-chat] load failed', error);
     if (!bar.isDestroyed()) bar.close();
   });
@@ -124,7 +118,7 @@ export function syncQuickChat(blocked: boolean) {
   if (bodyNearby || toolbarHovered) lastNearby = Date.now();
 
   // 悬停圆点展开功能条，短暂保留以便鼠标移向工具。
-  if (toolbarHovered) toolbarHoldUntil = Date.now() + 400;
+  if (toolbarHovered && !toolbarRevealed) toolbarHoldUntil = Date.now() + 400;
   const shouldReveal = toolbarHovered || (toolbarRevealed && Date.now() < toolbarHoldUntil);
   if (shouldReveal !== toolbarRevealed) {
     toolbarRevealed = shouldReveal;
@@ -210,12 +204,6 @@ export function registerQuickChatIpc(openHistory: () => void) {
     const bar = desktopWindows.quickChat;
     if (bar && !bar.isFocusable()) bar.setFocusable(true);
     bar?.focus();
-  });
-  ipcMain.on('quick-chat:action', (event, action: unknown) => {
-    if (!owns(event)) return;
-    if (action === 'note') openNoteEditor();
-    else if (action === 'knowledge') openKnowledgeRepository();
-    else if (action === 'menu') openMenuWindow();
   });
   ipcMain.on('quick-chat:history', event => {
     if (!owns(event)) return;

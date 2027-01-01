@@ -5,6 +5,13 @@ import type { WindowActivityState } from '../shared/windowActivity';
 import type { PetTimerState } from '../shared/petTimer';
 
 const api = {
+  openFriends: () => ipcRenderer.invoke('pet:openFriends'),
+  friendsUnread: () => ipcRenderer.invoke('pet:friendsUnread') as Promise<number>,
+  onFriendsUnread: (cb: (count: number) => void) => {
+    const listener = (_event: unknown, count: number) => cb(count);
+    ipcRenderer.on('friends-unread', listener);
+    return () => { ipcRenderer.off('friends-unread', listener); };
+  },
   getPetTimer: () => ipcRenderer.invoke('pet:getTimer') as Promise<PetTimerState | null>,
   togglePetTimer: () => ipcRenderer.invoke('quick-chat:toggle-timer') as Promise<PetTimerState | null>,
   resetPetTimer: () => ipcRenderer.invoke('quick-chat:reset-timer') as Promise<PetTimerState | null>,

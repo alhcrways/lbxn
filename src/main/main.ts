@@ -13,7 +13,7 @@ import { ensureMobileToken, openLlmConfigWindow, registerCredentialIpc, register
 import { initActivityLog, flushActivityLog, registerActivityLogIpc } from './activityLogRuntime';
 import { initDesktopMonitoring, startDesktopMonitoring, stopDesktopMonitoring, syncForegroundMonitor, registerMonitorIpc } from './desktopMonitoring';
 import { sseBroadcast } from './mobileServer';
-import { createTray, refreshTrayMenu, registerDesktopMenuIpc } from './desktopRuntime';
+import { createTray, refreshTrayMenu, registerDesktopMenuIpc, startDesktopSocial } from './desktopRuntime';
 import { registerScreenHelpIpc } from './screenHelp';
 import { registerWeatherSettingsIpc } from './weatherSettings';
 import { startWeatherMonitor } from './weatherMonitorRuntime';
@@ -129,6 +129,7 @@ function startPrimary() {
       createQuickChat();
       createTray();
       registerIpc();
+      startDesktopSocial();
       startWeatherMonitor();
       registerSelectionShortcut();
       startDesktopMonitoring();

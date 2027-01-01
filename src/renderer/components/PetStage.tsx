@@ -76,6 +76,13 @@ export default function PetStage({
   chatOpen,
   petTimer,
 }: Props) {
+  const [friendUnread, setFriendUnread] = useState(0);
+  useEffect(() => {
+    let active = true, received = false;
+    const off = window.petAPI.onFriendsUnread(count => { received = true; setFriendUnread(count); });
+    void window.petAPI.friendsUnread().then(count => { if (active && !received) setFriendUnread(count); });
+    return () => { active = false; off(); };
+  }, []);
   /** 阻止事件冒泡到 stage 的拖拽逻辑 */
   const stopStage = useCallback((e: React.PointerEvent) => {
     e.stopPropagation();
@@ -283,6 +290,12 @@ export default function PetStage({
 
       {/* 聊天图标（收起态） */}
       
+      {friendUnread > 0 && (
+        <button className={styles.friendMail} onPointerDown={stopStage} onClick={() => { void window.petAPI.openFriends(); }} title="朋友来信啦" aria-label={`${friendUnread} 条好友消息或申请，打开好友信箱`}>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M3 6h18v14H3zM3 6l9 7 9-7" /></svg>
+          <span>{friendUnread > 99 ? '99+' : friendUnread}</span>
+        </button>
+      )}
       {/* 桌宠本体（拖拽热区） */}
       {petTimer && petTimer.status !== 'idle' && <PetTimerDisplay state={petTimer} />}
       <div className={styles.petAnchor}>

@@ -11,6 +11,10 @@ assets/runtime-backup/
 assets/note-window.html
 assets/knowledge-window.html
 assets/knowledge-topic-window.html
+assets/quick-chat-window.html
+assets/social-window.html
+assets/social-ui.js
+dist-social/
 
 .social-data/
 dist-social/

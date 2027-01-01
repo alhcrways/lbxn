@@ -15,7 +15,9 @@ import { toggleMobileServer } from './mobileServer';
 import { getData, setData, appendLog } from './store';
 import { runChatTurn } from './chatService';
 import type { PetState, ChatMessage } from '../shared/types';
+import { setupSocial } from './socialWindow';
 let tray: Tray | null = null;
+let social: ReturnType<typeof setupSocial> | null = null;
 let rebuildTrayMenu: (() => void) | null = null;
 let compactMenuBounds: Rectangle | null = null;
 export function openMenuWindow() {
@@ -95,6 +97,7 @@ function handleMenuCommand(cmd: string) {
   if (cmd === 'size-reset') { changePetScale(1); return; }
   if (cmd === 'size-larger') { changePetScale(petScale + 0.1); return; }
   switch (cmd) {
+    case 'friends': social?.open(); break;
     case 'screen-help': desktopWindows.menu?.close(); void openScreenHelp().catch(() => dialog.showErrorBox('截图问答','无法打开截图问答。')); break;
     case 'note': openNoteEditor(); break;
     case 'knowledge': openKnowledgeRepository(); break;
@@ -109,6 +112,7 @@ export function createTray() {
   tray = new Tray(icon.isEmpty() ? nativeImage.createEmpty() : icon.resize({width:16,height:16}));
   tray.setToolTip('蜡笔小新桌宠');
   const rebuild = () => tray?.setContextMenu(Menu.buildFromTemplate([
+    {label:'好友消息 / 加好友',click:()=>social?.open()},
     {label:'春日部控制台',click:openMenuWindow},
     {label:'养成系统',click:()=>sendTrayCommand('open-growth')},
     {label:'天气提醒设置',click:openWeatherSettings},
@@ -129,6 +133,12 @@ export function createTray() {
   rebuildTrayMenu=rebuild; rebuild();
 }
 export function refreshTrayMenu() { rebuildTrayMenu?.(); }
+export function startDesktopSocial() {
+  social = setupSocial(() => desktopWindows.pet, count => {
+    desktopWindows.pet?.webContents.send('friends-unread', count);
+    tray?.setToolTip(count ? `蜡笔小新桌宠 · ${count} 条好友消息/申请未查看` : '蜡笔小新桌宠');
+  });
+}
 export function registerDesktopMenuIpc() {
   ipcMain.handle('pet:openMenu',()=>openMenuWindow());
   ipcMain.on('menu-cmd',(event,cmd:string)=>{

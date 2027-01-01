@@ -15,7 +15,7 @@ export function quickChatLayout(pet: Rectangle, area: Rectangle, expanded: boole
     x: Math.round(Math.max(area.x, Math.min(rect.x, area.x + area.width - rect.width))),
     y: Math.round(Math.max(area.y, Math.min(rect.y, area.y + area.height - rect.height))),
   });
-  const toolbarWidth = toolbarRevealed ? Math.min(310, area.width) : 40;
+  const toolbarWidth = toolbarRevealed ? 128 : 40;
   const toolbar = clamp({ x: right ? anchor - toolbarWidth : anchor,
     y: pet.y + pet.height - 66, width: toolbarWidth, height: 44 });
   // 圆点周围保留易于点击的透明区域。

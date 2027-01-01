@@ -20,7 +20,7 @@ export function quickChatHtml(avatarBase64 = '') {
   body[data-right=true] #toolbar-actions{transform-origin:right center}
   #tools{display:flex;gap:2px}
   /* 靠近人物时显示红点，悬停后展开快捷操作。 */
-  #toolbar-dot{position:relative;left:8px;top:10px;display:grid;place-items:center;width:24px;height:24px;border:0;border-radius:50%;background:transparent;color:#fffdf3;cursor:pointer;opacity:0;visibility:hidden;transform:scale(.72);pointer-events:none;transition:opacity .2s ease,transform .3s cubic-bezier(.22,.8,.25,1),visibility 0s linear .2s}
+  #toolbar-dot{position:absolute;left:8px;top:10px;display:grid;place-items:center;width:24px;height:24px;border:0;border-radius:50%;background:transparent;color:#fffdf3;cursor:pointer;opacity:0;visibility:hidden;transform:scale(.72);pointer-events:none;transition:opacity .2s ease,transform .3s cubic-bezier(.22,.8,.25,1),visibility 0s linear .2s}
   #toolbar-dot::before{content:'';width:10px;height:10px;border-radius:50%;background:#a10b0c;box-shadow:0 1px 4px #59433235}
   body[data-toolbar-revealed=false] .bar{width:40px;height:44px;padding:7px;border:0;border-radius:50%;background:transparent;box-shadow:none}
   body[data-toolbar-revealed=false] #toolbar-dot{opacity:1;visibility:visible;transform:scale(1);pointer-events:auto;transition-delay:0s}
@@ -51,26 +51,21 @@ export function quickChatHtml(avatarBase64 = '') {
   form .voice-input{width:24px;height:24px;border:0;border-radius:6px}
   form .voice-input svg{width:14px;height:14px}
   ${SLASH_MENU_CSS}
-  .bar{width:100%;height:44px;display:flex;flex-direction:row-reverse;justify-content:flex-start;padding:0 4px;gap:4px;background:transparent;border:0;box-shadow:none}
-  body[data-right=false] .bar{flex-direction:row}
-  #toolbar-actions{max-width:none;overflow:visible;gap:3px;padding:4px;background:#fff8e5;border:1.5px solid #594332;border-radius:12px;box-shadow:0 2px 0 #59433220}
-  .bar #toolbar-actions button{width:auto;height:25px;padding:0 5px;border:1px solid #947253;border-radius:7px;background:#fffdf3;white-space:nowrap;font:13px "Microsoft YaHei",sans-serif}
-  #toolbar-dot{position:relative;left:auto;top:auto;flex:none;width:24px;height:24px;opacity:1;visibility:visible;transform:none;pointer-events:auto}
-  body[data-toolbar-revealed=false] .bar{width:40px;height:44px;padding:7px}
-  #conversation-header #history,#conversation-header #timer{position:relative;z-index:2;border:0;background:transparent;color:#594332;cursor:pointer}
   </style></head><body>
   ${assistantAvatarHtml(avatarBase64)}
   <div id="conversation" hidden>
-  <div id="conversation-header"><button id="history" title="聊天记录">◷</button><button id="timer" title="开始计时">计时</button><button class="drag-handle" id="conversation-drag" aria-label="拖动整个对话" title="拖动整个对话"></button><button id="close-conversation" aria-label="关闭对话" title="关闭对话">×</button></div>
+  <div id="conversation-header"><button class="drag-handle" id="conversation-drag" aria-label="拖动整个对话" title="拖动整个对话"></button><button id="close-conversation" aria-label="关闭对话" title="关闭对话">×</button></div>
   <div class="reply" id="reply" hidden><div id="text"></div><span id="status" role="status"></span></div>
   <div id="input-panel">
-  <form id="form"><input id="message" maxlength="2000" autocomplete="off" aria-label="对小新说或输入命令" placeholder="输入 / 查看命令…" title="输入 / 查看便利贴和知识仓库">${VOICE_TYPING_BUTTON}<button id="send" type="submit" aria-label="发送消息">发送</button></form>
+  <form id="form"><input id="message" maxlength="2000" autocomplete="off" aria-label="对小新说或输入命令" placeholder="输入 / 查看命令…" title="输入 / 查看便利贴、知识仓库和任务">${VOICE_TYPING_BUTTON}<button id="send" type="submit" aria-label="发送消息">发送</button></form>
   <div id="voice-status" role="status"></div></div></div>
   <div id="toolbar-panel"><nav class="bar" aria-label="小新快捷操作">
     <button id="toolbar-dot" aria-label="显示小新功能" title="悬停或点击查看小新功能"></button>
     <div id="toolbar-actions">
-      <button id="chat">聊天</button><button id="note">便利贴</button>
-      <button id="knowledge">知识库</button><button id="screenshot">截图问答</button><button id="menu">菜单</button>
+      <button id="chat" aria-label="和小新聊天" title="和小新聊天" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 4h16v13H9l-5 4z"/><path d="M8 8h8m-8 5h5"/></svg></button>
+      <div id="tools"><button id="history" aria-label="聊天记录" title="聊天记录"><svg viewBox="0 0 24 24"><path d="M4 6v5h5"/><path d="M5 10a8 8 0 1 1 0 5m7-10v7l4 2"/></svg></button>
+      <button id="screenshot" aria-label="截图问答" title="截图问答"><svg viewBox="0 0 24 24"><path d="M3 8V4h4m10 0h4v4m0 8v4h-4M7 20H3v-4"/><circle cx="12" cy="12" r="4"/></svg></button></div>
+      <button id="timer" aria-label="开始计时" title="开始计时"><svg viewBox="0 0 24 24"><circle cx="12" cy="14" r="8"/><path d="M9 2h6m-3 0v4m6 2 2-2m-8 4v4l3 2"/></svg></button>
     </div>
   </nav></div><script>
   const api=window.quickChat,form=document.getElementById('form'),input=document.getElementById('message'),
@@ -114,7 +109,6 @@ export function quickChatHtml(avatarBase64 = '') {
   }
   function collapse(){slashMenu.close();conversationVersion++;expanded=false;reply.hidden=true;text.replaceChildren();status.textContent='';voiceStatus.textContent='';layout()}
   chat.onclick=expand;
-  for(const id of ['note','knowledge','menu']) document.getElementById(id).onclick=()=>api.action(id);
   document.getElementById('close-conversation').onclick=collapse;
   document.getElementById('history').onclick=()=>{collapse();api.history()};
   document.getElementById('screenshot').onclick=async()=>{
