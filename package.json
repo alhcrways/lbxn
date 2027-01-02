@@ -1,6 +1,6 @@
 {
   "name": "shinchan-pet",
-  "version": "1.0.11",
+  "version": "1.0.12",
   "description": "蜡笔小新桌宠：支持聊天与多便利贴的 Windows 桌面宠物",
   "main": "dist-electron/main.cjs",
   "author": "shinchan-pet",
@@ -19,6 +19,7 @@
     "social:build": "esbuild src/social/server-entry.ts --bundle --platform=node --format=cjs --outfile=dist-social/server.cjs",
     "social:server": "npm run social:build && node dist-social/server.cjs",
     "test:social": "node scripts/test-social.mjs",
+    "test:packaged-pet": "node scripts/check-packaged-pet.cjs",
     "test:social:ui": "npm run build:main && node scripts/check-social-ui.mjs",
     "start:alice": "cross-env SHINCHAN_PROFILE=alice node scripts/launch.mjs",
     "start:bob": "cross-env SHINCHAN_PROFILE=bob node scripts/launch.mjs"

@@ -26,7 +26,7 @@
 
 ## 使用方法
 
-从 [Windows 安装版](https://github.com/alhcrways/lbxn/releases/latest/download/Shinchan-Pet-1.0.11-Setup.exe) 或 [便携版](https://github.com/alhcrways/lbxn/releases/latest/download/Shinchan-Pet-1.0.11-Portable.exe) 下载。历史版本见 [Releases](https://github.com/alhcrways/lbxn/releases)。
+从 [Windows 安装版](https://github.com/alhcrways/lbxn/releases/latest/download/Shinchan-Pet-1.0.12-Setup.exe) 或 [便携版](https://github.com/alhcrways/lbxn/releases/latest/download/Shinchan-Pet-1.0.12-Portable.exe) 下载。历史版本见 [Releases](https://github.com/alhcrways/lbxn/releases)。
 
 右键桌宠打开控制台，悬浮红点显示功能浮条。聊天和截图问答需要先在聊天设置中配置模型。
 

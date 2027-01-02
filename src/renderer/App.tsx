@@ -620,7 +620,33 @@ export default function App() {
     : costumeAssets?.poses[displayPose];
   return (
     <div className={styles.app}>
-      
+      {mode === 'pet' && growth && outfit && (
+        <PetStage
+          pose={displayPose}
+          poseRun={poseRun}
+          bubble={bubble}
+          breakReminderActive={walking.reminderActive && walking.reminderKind !== 'recurring'}
+          onSnoozeBreakReminder={() => {
+            void window.petAPI.snoozeBreakReminder().then(state => {
+              if (state) setWalking(state);
+            }).catch(() => {});
+          }}
+          scheduledReminders={walking.scheduledReminders}
+          speakingCards={walking.speakingCards}
+          onRecommendSpeakingCourse={recommendSpeakingCourse}
+          onCompleteScheduledReminder={completeScheduledReminder}
+          emotion={emotion}
+          scene={outfit.scene}
+          costume={outfit.costume}
+          accessory={outfit.accessory}
+          poseAsset={poseAsset}
+          onGesture={handleGesture}
+          onDragPose={setDragging}
+          onNavigate={setMode}
+          chatOpen={chatOpen}
+          petTimer={petTimer}
+        />
+      )}
 
       {mode === 'growth' && growth && outfit && (
         <GrowthOverlay
