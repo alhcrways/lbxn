@@ -77,6 +77,46 @@ const { _electron: electron } = require('playwright-core');
     await visibleCharacter();
     await pet.screenshot({ path: path.join(output, 'pet-reloaded.png'), omitBackground: true });
     assert.deepEqual(errors, [], 'The pet renderer must have no uncaught errors');
+    await pet.evaluate(() => window.petAPI.openMenu());
+    let menu;
+    const menuDeadline = Date.now() + 15000;
+    while (!menu && Date.now() < menuDeadline) {
+      for (const page of application.windows()) {
+        if (await page.title().catch(() => '') === '春日部控制台') menu = page;
+      }
+      if (!menu) await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    assert.ok(menu, 'The packaged control panel must open');
+    menu.on('pageerror', error => errors.push(error.message));
+    await menu.waitForSelector('#main-view');
+    assert.equal(await menu.locator('#settings-view').isVisible(), false);
+    for (const selector of ['#reminder-settings', '#activity-toggle', '#folder-cleanup-toggle', '[data-command="llmconfig"]']) {
+      assert.equal(await menu.locator(selector).isVisible(), false, `${selector} belongs in settings`);
+    }
+    for (const command of ['friends', 'note', 'knowledge', 'passthrough', 'screen-help', 'size-reset', 'quit']) {
+      assert.equal(await menu.locator(`#main-view [data-command="${command}"]`).isVisible(), true);
+    }
+    assert.equal(await menu.evaluate(() => {
+      const view = document.getElementById('main-view');
+      return view.scrollHeight <= view.clientHeight + 1 && document.querySelector('.menu').getBoundingClientRect().bottom <= innerHeight;
+    }), true, 'Main screen must fit without clipping or scrolling');
+    await menu.screenshot({ path: path.join(output, 'control-main.png'), omitBackground: true });
+    await menu.locator('[data-view="settings"]').click();
+    await menu.waitForSelector('#settings-view');
+    assert.equal(await menu.locator('#main-view').isVisible(), false);
+    await menu.locator('#reminder-minutes').fill('37');
+    await menu.locator('#reminder-minutes').press('Tab');
+    await pet.waitForFunction(async () => (await window.petAPI.getWalkingState()).intervalMinutes === 37);
+    await menu.screenshot({ path: path.join(output, 'control-settings.png'), omitBackground: true });
+    await menu.locator('[data-view="main"]').click();
+    await menu.waitForSelector('#main-view');
+    await menu.locator('[data-view="settings"]').click();
+    assert.equal(await menu.locator('#reminder-minutes').inputValue(), '37');
+    await menu.keyboard.press('Escape');
+    await menu.waitForSelector('#main-view');
+    await Promise.all([menu.waitForEvent('close'), menu.locator('#main-view [data-command="close-menu"]').click()]);
+    assert.deepEqual(errors, [], 'Control panel navigation must have no uncaught errors');
+    console.log('PASS: compact control panel, settings navigation, reminder save, back and Escape');
     fs.writeFileSync(path.join(output, 'result.json'), JSON.stringify({ executable, images: images.length, visible: true, reload: true }, null, 2));
     console.log(`PASS: packaged pet is visible on startup and reload; all ${images.length} character images decode`);
   } catch (error) {

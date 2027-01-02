@@ -20,7 +20,7 @@ jobs:
       - run: npm run dist -- --publish never
       - name: Verify UI and packaged resources
         run: node scripts/check-release-ui.mjs --packaged
-      - name: Verify visible pet in the packaged app
+      - name: Verify pet and control panel in the packaged app
         run: npm run test:packaged-pet
       - name: Publish release
         shell: pwsh
